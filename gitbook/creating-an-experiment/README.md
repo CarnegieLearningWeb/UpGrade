@@ -43,7 +43,7 @@ Finally, **Assignment Algorithm** allows you to choose between simple weighted R
 * **Stratified Random Sampling** requires a stratification factor, and is disabled until at least one has been imported (from the Participants menu, under Stratifications).
 * **Thompson Sampling** is not available for within-subjects experiments. See [Creating an Adaptive Experiment](../creating-an-adaptive-experiment/README.md) for how it works and how to configure it. &#x20;
 
-<div data-with-frame="true"><figure><img src="../.gitbook/assets/image (35).png" alt=""><figcaption></figcaption></figure></div>
+<div data-with-frame="true"><figure><img src="../.gitbook/assets/add-experiment.png" alt="Add Experiment modal: Unit of Assignment, Consistency Rule and Assignment Algorithm"><figcaption></figcaption></figure></div>
 
 You can also optionally add tags to the experiment.&#x20;
 
