@@ -47,6 +47,28 @@ interface IMonitoredDecisionPoint {
 /**
  * @swagger
  * definitions:
+ *   v6Group:
+ *     type: object
+ *     description: |
+ *       Group membership: any group type (e.g. schoolId, classId) mapped to the list of group ids the user
+ *       belongs to. Keys and ids must be non-empty strings.
+ *     additionalProperties:
+ *       type: array
+ *       items:
+ *         type: string
+ *     example:
+ *       schoolId: [school1]
+ *       classId: [class1, class2]
+ *   v6WorkingGroup:
+ *     type: object
+ *     description: |
+ *       Working group: any group type mapped to the single group id the user is currently working in. Each key
+ *       should also appear in the user's group membership. Keys and ids must be non-empty strings.
+ *     additionalProperties:
+ *       type: string
+ *     example:
+ *       schoolId: school1
+ *       classId: class1
  *   v6initResponse:
  *     type: object
  *     properties:
@@ -54,34 +76,38 @@ interface IMonitoredDecisionPoint {
  *         type: string
  *         minLength: 1
  *       group:
- *         type: object
- *         properties:
- *           class:
- *             type: array
- *             items:
- *               type: string
- *         required:
- *           - class
+ *         $ref: '#/definitions/v6Group'
  *       workingGroup:
- *         type: object
- *         properties:
- *           school:
- *             type: string
- *             minLength: 1
- *           class:
- *             type: string
- *             minLength: 1
- *           instructor:
- *             type: string
- *             minLength: 1
- *         required:
- *           - school
- *           - class
- *           - instructor
+ *         $ref: '#/definitions/v6WorkingGroup'
+ *     required:
+ *       - id
+ *   v6GroupMembershipResponse:
+ *     type: object
+ *     properties:
+ *       id:
+ *         type: string
+ *       group:
+ *         $ref: '#/definitions/v6Group'
  *     required:
  *       - id
  *       - group
+ *   v6WorkingGroupResponse:
+ *     type: object
+ *     properties:
+ *       id:
+ *         type: string
+ *       workingGroup:
+ *         $ref: '#/definitions/v6WorkingGroup'
+ *     required:
+ *       - id
  *       - workingGroup
+ *   v6LogAttributes:
+ *     type: object
+ *     description: Metric key mapped to its value. Values must be a number (continuous metrics) or a non-empty string (categorical metrics).
+ *     additionalProperties: {}
+ *     example:
+ *       continuousMetricName: 100
+ *       categoricalMetricName: CATEGORY
  */
 
 /**
@@ -114,7 +140,11 @@ export class ExperimentClientController {
    * @swagger
    * /v6/init:
    *    post:
-   *       description: Create/Update Experiment User
+   *       description: |
+   *         Create or update the experiment user identified by the `User-Id` header. This is the only v6 call that
+   *         works for a user that doesn't exist yet. Both body fields are optional; a field left out keeps its stored
+   *         value, and the response always returns the user's current `group` and `workingGroup`. Body fields other
+   *         than `group` and `workingGroup` are rejected.
    *       consumes:
    *         - application/json
    *       parameters:
@@ -129,37 +159,12 @@ export class ExperimentClientController {
    *           required: true
    *           schema:
    *             type: object
+   *             additionalProperties: false
    *             properties:
    *               group:
-   *                 type: object
-   *                 properties:
-   *                   schoolId:
-   *                      type: array
-   *                      items:
-   *                        type: string
-   *                        example: school1
-   *                   classId:
-   *                      type: array
-   *                      items:
-   *                        type: string
-   *                        example: class1
-   *                   instructorId:
-   *                      type: array
-   *                      items:
-   *                        type: string
-   *                        example: instructor1
+   *                 $ref: '#/definitions/v6Group'
    *               workingGroup:
-   *                 type: object
-   *                 properties:
-   *                   schoolId:
-   *                      type: string
-   *                      example: school1
-   *                   classId:
-   *                      type: string
-   *                      example: class1
-   *                   instructorId:
-   *                      type: string
-   *                      example: instructor1
+   *                 $ref: '#/definitions/v6WorkingGroup'
    *           description: ExperimentUser
    *       tags:
    *         - Client Side SDK
@@ -167,15 +172,13 @@ export class ExperimentClientController {
    *         - application/json
    *       responses:
    *          '200':
-   *            description: Set Group Membership
+   *            description: The user's id, group membership and working group
    *            schema:
    *              $ref: '#/definitions/v6initResponse'
    *          '400':
-   *            description: BadRequestError - InvalidParameterValue
+   *            description: BadRequestError - missing User-Id header, or an invalid or unexpected body field
    *          '401':
    *            description: AuthorizationRequiredError
-   *          '404':
-   *            description: Experiment User not defined
    *          '500':
    *            description: Internal Server Error
    */
@@ -236,39 +239,23 @@ export class ExperimentClientController {
    *             type: object
    *             properties:
    *               group:
-   *                 type: object
-   *                 properties:
-   *                   schoolId:
-   *                      type: array
-   *                      items:
-   *                        type: string
-   *                        example: school1
-   *                   classId:
-   *                      type: array
-   *                      items:
-   *                        type: string
-   *                        example: class1
-   *                   instructorId:
-   *                      type: array
-   *                      items:
-   *                        type: string
-   *                        example: instructor1
-   *           description: ExperimentUser
+   *                 $ref: '#/definitions/v6Group'
+   *           description: The user's complete group membership. It replaces the stored membership.
    *       tags:
    *         - Client Side SDK
    *       produces:
    *         - application/json
    *       responses:
    *          '200':
-   *            description: Set Group Membership
+   *            description: The user's id and new group membership
    *            schema:
-   *              $ref: '#/definitions/v6initResponse'
+   *              $ref: '#/definitions/v6GroupMembershipResponse'
    *          '400':
-   *            description: BadRequestError - InvalidParameterValue
+   *            description: BadRequestError - missing User-Id header, or an invalid request body
    *          '401':
    *            description: AuthorizationRequiredError
    *          '404':
-   *            description: Experiment User not defined
+   *            description: Experiment User not defined - no user with this User-Id exists (call /v6/init first)
    *          '500':
    *            description: Internal Server Error
    */
@@ -320,35 +307,27 @@ export class ExperimentClientController {
    *           required: true
    *           schema:
    *             type: object
+   *             required:
+   *               - workingGroup
    *             properties:
    *               workingGroup:
-   *                 type: object
-   *                 properties:
-   *                   schoolId:
-   *                      type: string
-   *                      example: school1
-   *                   classId:
-   *                      type: string
-   *                      example: class1
-   *                   instructorId:
-   *                      type: string
-   *                      example: instructor1
-   *           description: ExperimentUser
+   *                 $ref: '#/definitions/v6WorkingGroup'
+   *           description: The user's working group. It replaces the stored working group.
    *       tags:
    *         - Client Side SDK
    *       produces:
    *         - application/json
    *       responses:
    *          '200':
-   *            description: Set Group Membership
+   *            description: The user's id and new working group
    *            schema:
-   *              $ref: '#/definitions/v6initResponse'
+   *              $ref: '#/definitions/v6WorkingGroupResponse'
    *          '400':
-   *            description: BadRequestError - InvalidParameterValue
+   *            description: BadRequestError - missing User-Id header, or an invalid request body
    *          '401':
    *            description: AuthorizationRequiredError
    *          '404':
-   *            description: Experiment User not defined
+   *            description: Experiment User not defined - no user with this User-Id exists (call /v6/init first)
    *          '500':
    *            description: Internal Server Error
    */
@@ -385,7 +364,8 @@ export class ExperimentClientController {
    * @swagger
    * /v6/mark:
    *    post:
-   *       description: Mark a Experiment Point
+   *       description: |
+   *         Record that the user reached a decision point, and which condition (if any) the client applied there.
    *       consumes:
    *         - application/json
    *       parameters:
@@ -405,69 +385,79 @@ export class ExperimentClientController {
    *             properties:
    *               data:
    *                type: object
+   *                required:
+   *                  - site
    *                properties:
    *                  site:
    *                    type: string
+   *                    example: SelectSection
    *                  target:
    *                    type: string
-   *                    nullable: true
+   *                    description: Omit (or send null or an empty string) for a decision point without a target.
    *                    example: partition1
    *                  assignedCondition:
    *                    type: object
+   *                    description: The condition the client applied, as returned by /v6/assign.
    *                    properties:
+   *                      id:
+   *                        type: string
    *                      conditionCode:
    *                        type: string
    *                        example: control
-   *                  experimentId:
-   *                    type: string
-   *                    example: exp1
+   *                      experimentId:
+   *                        type: string
+   *                        example: exp1
    *               status:
    *                 type: string
+   *                 enum: [condition applied, condition not applied, no condition assigned]
    *                 example: condition applied
    *               context:
    *                 type: string
+   *                 description: The app context. Optional for compatibility with pre-6.6 clients; send it.
    *                 example: upgrade_internal
-   *           description: ExperimentUser
+   *               uniquifier:
+   *                 type: string
+   *                 description: Optional. Identifies one visit to the decision point; within-subjects experiments record a repeated enrollment per uniquifier.
+   *               clientError:
+   *                 type: string
+   *                 description: Optional. An error the client hit while applying the condition.
+   *           description: Decision point to mark
    *       tags:
    *         - Client Side SDK
    *       produces:
    *         - application/json
    *       responses:
    *          '200':
-   *            description: Experiment Point is Marked
+   *            description: The stored monitored decision point
    *            schema:
    *              type: object
    *              properties:
    *                id:
    *                  type: string
-   *                  minLength: 1
-   *                userId:
-   *                  type: string
-   *                  minLength: 1
-   *                experimentId:
-   *                  type: string
-   *                  minLength: 1
    *                site:
    *                  type: string
-   *                  minLength: 1
    *                target:
    *                  type: string
-   *                  minLength: 1
+   *                experimentId:
+   *                  type: string
+   *                  description: Null when the user isn't enrolled in an experiment at this decision point.
    *                condition:
    *                  type: string
-   *                  minLength: 1
+   *                  description: The marked condition code, or null.
+   *                user:
+   *                  type: object
+   *                  description: The experiment user document the mark was recorded for.
    *              required:
    *                - id
-   *                - experimentId
-   *                - enrollmentCode
-   *                - userId
-   *                - condition
+   *                - site
+   *                - target
+   *                - user
    *          '400':
-   *            description: BadRequestError - InvalidParameterValue
+   *            description: BadRequestError - missing User-Id header, or an invalid request body
    *          '401':
    *            description: AuthorizationRequiredError
    *          '404':
-   *            description: Experiment User not defined
+   *            description: Experiment User not defined - no user with this User-Id exists (call /v6/init first)
    *          '500':
    *            description: Internal Server Error
    */
@@ -515,6 +505,8 @@ export class ExperimentClientController {
    *            required: true
    *            schema:
    *             type: object
+   *             required:
+   *               - context
    *             properties:
    *               context:
    *                 type: string
@@ -536,53 +528,70 @@ export class ExperimentClientController {
    *         - application/json
    *       responses:
    *          '200':
-   *            description: Experiment Point is Assigned
+   *            description: |
+   *              One entry per decision point with an assignment for this user in this context. The array is empty
+   *              when there are none (or, with decisionPoint, when that decision point has no assignment).
    *            schema:
    *              type: array
-   *              description: ''
-   *              minItems: 1
-   *              uniqueItems: true
    *              items:
    *                type: object
    *                required:
    *                  - site
    *                  - target
-   *                  - condition
+   *                  - assignedCondition
+   *                  - experimentType
    *                properties:
    *                  site:
    *                    type: string
-   *                    minLength: 1
    *                  target:
    *                    type: string
-   *                    minLength: 1
+   *                    description: Empty string for a decision point without a target.
    *                  experimentType:
    *                    type: string
    *                    enum: [Simple, Factorial]
    *                  assignedCondition:
    *                    type: array
+   *                    description: The assigned condition(s); more than one for within-subjects experiments.
    *                    items:
    *                      type: object
    *                      properties:
    *                         conditionCode:
    *                          type: string
-   *                          minLength: 1
    *                         payload:
    *                          type: object
    *                          properties:
    *                            type:
    *                              type: string
+   *                              enum: [string, json, csv]
    *                            value:
    *                              type: string
    *                         id:
    *                          type: string
    *                         experimentId:
    *                          type: string
+   *                  assignedFactor:
+   *                    type: array
+   *                    description: Factorial experiments only. Factor name mapped to its assigned level and payload.
+   *                    items:
+   *                      type: object
+   *                      additionalProperties:
+   *                        type: object
+   *                        properties:
+   *                          level:
+   *                            type: string
+   *                          payload:
+   *                            type: object
+   *                            properties:
+   *                              type:
+   *                                type: string
+   *                              value:
+   *                                type: string
    *          '400':
-   *            description: BadRequestError - InvalidParameterValue
+   *            description: BadRequestError - missing User-Id header, or an invalid request body
    *          '401':
    *            description: AuthorizationRequiredError
    *          '404':
-   *            description: Experiment User not defined
+   *            description: Experiment User not defined - no user with this User-Id exists (call /v6/init first)
    *          '500':
    *            description: Internal Server Error
    */
@@ -624,12 +633,16 @@ export class ExperimentClientController {
    *            required: true
    *            schema:
    *             type: object
+   *             required:
+   *               - value
    *             properties:
    *               value:
    *                 type: array
-   *                 required: true
    *                 items:
    *                   type: object
+   *                   required:
+   *                     - timestamp
+   *                     - metrics
    *                   properties:
    *                      timestamp:
    *                        type: string
@@ -637,54 +650,57 @@ export class ExperimentClientController {
    *                         type: object
    *                         properties:
    *                            attributes:
-   *                              type: object
-   *                              properties:
-   *                                  continuousMetricName:
-   *                                    type: integer
-   *                                    example: 100
-   *                                  categoricalMetricName:
-   *                                    type: string
-   *                                    example: CATEGORY
+   *                              $ref: '#/definitions/v6LogAttributes'
    *                            groupedMetrics:
    *                              type: array
    *                              items:
    *                                  type: object
+   *                                  required:
+   *                                    - groupClass
+   *                                    - groupKey
+   *                                    - groupUniquifier
+   *                                    - attributes
    *                                  properties:
    *                                      groupClass:
    *                                          type: string
-   *                                          required: true
    *                                          example: workspaceType
    *                                      groupKey:
    *                                          type: string
-   *                                          required: true
    *                                          example: workspaceName
    *                                      groupUniquifier:
    *                                           type: string
-   *                                           required: true
    *                                           example: workspaceUniquifier
    *                                      attributes:
-   *                                        type: object
-   *                                        properties:
-   *                                            continuousMetricName:
-   *                                              type: integer
-   *                                              example: 100
-   *                                            categoricalMetricName:
-   *                                              type: string
-   *                                              example: CATEGORY
-   *            description: User Document
+   *                                        $ref: '#/definitions/v6LogAttributes'
+   *            description: Metric data to log
    *       tags:
    *         - Client Side SDK
    *       produces:
    *         - application/json
    *       responses:
    *          '200':
-   *            description: Log data
+   *            description: The log rows created or updated by this call (a flat array, one per stored log row)
+   *            schema:
+   *              type: array
+   *              items:
+   *                type: object
+   *                properties:
+   *                  id:
+   *                    type: string
+   *                  uniquifier:
+   *                    type: string
+   *                  timeStamp:
+   *                    type: string
+   *                    format: date-time
+   *                  data:
+   *                    type: object
+   *                    description: The logged metric values
    *          '400':
-   *            description: BadRequestError - InvalidParameterValue
+   *            description: BadRequestError - missing User-Id header, or an invalid request body
    *          '401':
    *            description: AuthorizationRequiredError
    *          '404':
-   *            description: Experiment User not defined
+   *            description: Experiment User not defined - no user with this User-Id exists (call /v6/init first)
    *          '500':
    *            description: Internal Server Error
    */
@@ -802,11 +818,11 @@ export class ExperimentClientController {
    *                type: string
    *              example: ["NEW_FEATURE", "TEST_FLAG"]
    *          '400':
-   *            description: BadRequestError - InvalidParameterValue
+   *            description: BadRequestError - missing User-Id header, or an invalid request body
    *          '401':
    *            description: AuthorizationRequiredError
    *          '404':
-   *            description: Experiment User not defined
+   *            description: Experiment User not defined - no user with this User-Id exists (call /v6/init first). Not returned in Ephemeral Mode.
    *          '500':
    *            description: Internal Server Error
    */
@@ -867,13 +883,13 @@ export class ExperimentClientController {
    *                    type: string
    *              required:
    *               - userId
-   *               - userAliases
+   *               - aliases
    *          '400':
-   *            description: BadRequestError - InvalidParameterValue
+   *            description: BadRequestError - missing User-Id header, or an invalid request body
    *          '401':
    *            description: AuthorizationRequiredError
    *          '404':
-   *            description: Experiment User not defined
+   *            description: Experiment User not defined - no user with this User-Id exists (call /v6/init first)
    *          '500':
    *            description: Internal Server Error
    */
@@ -1031,6 +1047,8 @@ export class ExperimentClientController {
    *            description: |
    *              Only possible with awaitResult=true. The reward could not be recorded (unknown experiment,
    *              no matching enrollment, experiment no longer enrolling, etc.).
+   *          '500':
+   *            description: Only possible with awaitResult=true. An unexpected error while recording the reward.
    */
   @Post('reward')
   public async sendReward(
@@ -1052,22 +1070,38 @@ export class ExperimentClientController {
 
   /**
    * @swagger
-   * /clearDB:
+   * /v6/clearDB:
    *    delete:
-   *       description: Only available in DEMO mode. Removes everything except UpGrade users, metric metadata, UpGrade settings, and migrations
+   *       description: |
+   *         Admin-only demo utility, not a client SDK call. Only acts when the backend runs in DEMO mode. Removes
+   *         everything except UpGrade users, metric metadata, UpGrade settings, and migrations, then recreates the
+   *         global exclude segment. Like the other v6 routes, it also requires the `User-Id` header of an existing
+   *         experiment user.
+   *       parameters:
+   *         - in: header
+   *           name: User-Id
+   *           required: true
+   *           type: string
+   *           description: The unique identifier of an existing experiment user
    *       tags:
    *         - Client Side SDK
    *       produces:
    *         - application/json
    *       responses:
    *          '200':
-   *            description: Database cleared
+   *            description: |
+   *              A status message: "DB truncate successful", or "DEMO mode is disabled. You cannot clear DB." when
+   *              the backend is not in DEMO mode (nothing is removed).
+   *            schema:
+   *              type: string
    *          '400':
-   *            description: BadRequestError - InvalidParameterValue
+   *            description: BadRequestError - missing User-Id header
    *          '401':
    *            description: AuthorizationRequiredError
+   *          '404':
+   *            description: Experiment User not defined - no user with this User-Id exists (call /v6/init first)
    *          '500':
-   *            description: DEMO mode is disabled
+   *            description: Internal Server Error
    */
   @Authorized()
   @Delete('clearDB')
