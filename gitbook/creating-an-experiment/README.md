@@ -73,6 +73,12 @@ The default Payload will be same as the condition name, but this can be edited t
 
 The process of specifying **Include** and **Exclude** lists is the same. In each type of list, you can add multiple Individuals or Groups (based on Group Type), or a singular Segment that has been previously created. Add additional lists to create combinations of ID types, such as including or excluding both Individual IDs and Group IDs, or multiple Segments.&#x20;
 
+Participants who match any exclude list are never enrolled, even if they also match an include list. Participants in the app context's **Global Exclude** segment are excluded from every experiment in that context, regardless of the experiment's own lists (see [Working with Segments](../working-with-segments.md#global-excludes)).
+
+{% hint style="warning" %}
+Changing an experiment's **App Context** clears its existing include lists, exclude lists and metrics.
+{% endhint %}
+
 <div data-with-frame="true"><figure><img src="../.gitbook/assets/image (41).png" alt=""><figcaption></figcaption></figure></div>
 
 The experiment is now ready to start. Start the experiment by pressing the blue **Start** button on the top right of the page.&#x20;
@@ -80,6 +86,16 @@ The experiment is now ready to start. Start the experiment by pressing the blue 
 Required parameters: An experiment can only start when it has at least one Decision Point, at least one Condition, and condition weights that total 100%. If any of these is missing, the Start button will be greyed out. Include lists, exclude lists and metrics are not required to start, but note that with no include list (and **Include All** turned off), no participants will be enrolled in the experiment.&#x20;
 
 See [Metrics](../developer-guide/reference/metrics.md) in the Developer Guide for detailed information on how metrics are defined and logged. &#x20;
+
+## Exporting experiment data and design
+
+The 3-dot menu at the top right of the experiment details page has three export options:
+
+* **Export Experiment Design** downloads the experiment's design as a JSON file, which can be imported into another UpGrade environment (see [Importing and Exporting Items](../importing-and-exporting-items/experiment.md)).
+* **Email Experiment Data** emails the experiment's data to you as a CSV file; it is not downloaded directly. If the email doesn't arrive, see [No email received for export data](../developer-guide/faq-error-resolution/no-email-received-for-export-data.md).
+* **Export State Change Logs** downloads the history of the experiment's state changes.
+
+On the **Data** tab, the menus on the enrollment and metrics data cards also offer **Export Enrollment Data** and **Export Metrics Data**. To export the designs of every experiment at once, use **Export All Experiment Designs** on the experiments list page.
 
 
 
