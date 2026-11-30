@@ -42,13 +42,14 @@ In this example, we will define an include list to specify which users should ex
 
 1. In the **Include Lists** section, click **Add Include List**.
 2. Choose a **Type** from the dropdown. For this example, select **Individual**.
-3. In the **Values** field, enter the user IDs that should be included, separated by commas (e.g., `user1, user2, user3`).
-4. In the **Name** field, give this include list a meaningful name, such as “My Users.”
-5. (Optional) Add a description if needed.
+3. In the **Name** field, give this include list a meaningful name, such as “My Users.”
+4. (Optional) Add a description if needed.
+5. Click **Create**. You'll be taken to the list's details page.
+6. Click **Add Values** and enter the user IDs that should be included, separated by commas or new lines (e.g., `user1, user2, user3`). You can also use **Import CSV** in the menu to upload them from a CSV file.
 
 <figure><img src=".gitbook/assets/Screenshot 2024-10-09 at 10.05.20 PM.png" alt=""><figcaption></figcaption></figure>
 
-Click **Create** to add this include list to the feature flag. The include list will appear in the **Include Lists** section, where you can enable or disable it as needed.
+The include list will appear in the **Include Lists** section of the feature flag's details page, where you can enable or disable it as needed.
 
 #### Step 5: Enable the Include List
 
@@ -69,3 +70,14 @@ With the include list set up, you can now enable the feature flag itself. To do 
 After enabling the feature flag, it will immediately apply to the users or groups defined in the enabled include lists. You can always return to the Feature Flags Root page to view existing feature flags or create a new one.
 
 <figure><img src=".gitbook/assets/Screenshot 2024-10-09 at 10.21.11 PM.png" alt=""><figcaption></figcaption></figure>
+
+### Viewing Exposures
+
+A user counts as **exposed** to a feature flag the first time the flag is returned to them by the client API, that is, when the flag is enabled and the user matches one of its enabled include lists (and none of its exclude lists). Each user is counted once.
+
+* The feature flags list shows each flag's **Exposures** count.
+* On a feature flag's details page, the **Data** tab has an **Exposures** card, which charts unique exposures over a selectable **Time** period and shows the total unique exposures for the flag.
+
+### Other Actions
+
+The 3-dot menu on the feature flag's details page has **Edit Feature Flag**, **Duplicate Feature Flag**, **Export Feature Flag** (downloads the flag's design as JSON; see [Importing and Exporting Items](importing-and-exporting-items/feature-flag.md)) and **Delete Feature Flag**. A feature flag must be disabled before it can be deleted.

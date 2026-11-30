@@ -11,4 +11,4 @@ For help, see: https://nodejs.org/en/docs/inspector
 
 ## Solution
 
-Ensure you are running proper version on Node locally (16.22.0+)
+Ensure you are running the Node version pinned in the repository's `.nvmrc` file (currently 26.10.0). From the repository root, run `nvm install && nvm use`, then check `node -v`.

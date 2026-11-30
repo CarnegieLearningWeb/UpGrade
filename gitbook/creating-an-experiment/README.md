@@ -25,15 +25,23 @@ Start by entering a **Name** for the experiment and an optional **Description**.
 
 The **App Context** is where the experiment will run. This is the name of the client application, which was set up in the Developer Guide. &#x20;
 
-**Experiment Type** allows you to choose between different experiment structures. Current supported types are Simple and Factorial.
+**Experiment Type** allows you to choose between different experiment structures. Currently only **Simple** experiments (conditions are independent) can be created. **Factorial** is shown in the form but is not yet available ("Coming soon"); see [Experiment Types](factorial-experiment.md).
 
 <div data-with-frame="true"><figure><img src="../.gitbook/assets/image (34).png" alt=""><figcaption></figcaption></figure></div>
 
-Next set the **Unit of Assignment**. UpGrade allows users to be randomly assigned to different conditions at the individual level, group level, or within-subjects. In individual random assignment, participants (such as students in the same class) can be assigned different conditions. In group random assignment, all participants within a group will receive the same condition assignment. If you select group you will be prompted to select a group type. Custom group types are also allowed. For within-subjects experiments, each time a participant reaches a decision point, they will receive a new condition.
+Next set the **Unit of Assignment**. UpGrade allows users to be randomly assigned to different conditions at the individual level, group level, or within-subjects. In individual random assignment, participants (such as students in the same class) can be assigned different conditions. In group random assignment, all participants within a group will receive the same condition assignment. If you select group you will be prompted to select a group type. Custom group types are also allowed. For within-subjects experiments, each time a participant reaches a decision point, they will receive a new condition. See [Unit of Assignment](unit-of-assignment.md) for more detail.
 
-The **Consistency Rule** of the experiment is used to control coherence of learning experiences. For instance, to ensure that either everyone in the group gets the same condition assignment _or_ they all remain excluded from the experiment. Read more about how this parameter works under the Creating an Experiment tab in the menu.
+The **Consistency Rule** of the experiment is used to control coherence of learning experiences. There are two options:
 
-Finally, **Assignment Algorithm** allows you to choose between simple weighted Random (with equally or unequally weighted conditions), Stratified Random Sampling (where subgroup characteristics are uploaded separately and randomization takes into consideration these strata), and Thompson Sampling, an adaptive algorithm that dynamically adjusts condition weights based on a reward metric. More about the algorithms and how they work can be found under the Creating an Experiment tab in the menu. &#x20;
+* **Individual**: individual students have a consistent experience.
+* **Group**: all students in a group have a common experience. This option is only available when the unit of assignment is Group.
+
+Within-subjects experiments don't have a consistency rule. Instead, they have a **Condition Order** (Random, Random Round Robin, or Ordered Round Robin) that controls the order in which a participant sees the conditions.
+
+Finally, **Assignment Algorithm** allows you to choose between simple weighted Random (with equally or unequally weighted conditions), Stratified Random Sampling (where subgroup characteristics are uploaded separately and randomization takes into consideration these strata), and Thompson Sampling, an adaptive algorithm that dynamically adjusts condition weights based on a reward metric.
+
+* **Stratified Random Sampling** requires a stratification factor, and is disabled until at least one has been imported (from the Participants menu, under Stratifications).
+* **Thompson Sampling** is not available for within-subjects experiments. See [Creating an Adaptive Experiment](../creating-an-adaptive-experiment/README.md) for how it works and how to configure it. &#x20;
 
 <div data-with-frame="true"><figure><img src="../.gitbook/assets/image (35).png" alt=""><figcaption></figcaption></figure></div>
 
@@ -63,15 +71,15 @@ The default Payload will be same as the condition name, but this can be edited t
 
 <div data-with-frame="true"><figure><img src="../.gitbook/assets/image (40).png" alt=""><figcaption></figcaption></figure></div>
 
-The process of specifying **Include** and **Exclude** lists is the same. In each type of list, you can add multiple Individuals or Groups (based on Group Type), or a singular Segment that has been previously created. Add additional lists to create combinations of ID types, such as including or excluding both Individual IDs and Group IDs, or multiple Segments.&#x20;
+The process of specifying **Include** and **Exclude** lists is the same (see [Inclusion and Exclusion](inclusion-and-exclusion.md)). In each type of list, you can add multiple Individuals or Groups (based on Group Type), or a singular Segment that has been previously created. Add additional lists to create combinations of ID types, such as including or excluding both Individual IDs and Group IDs, or multiple Segments.&#x20;
 
 <div data-with-frame="true"><figure><img src="../.gitbook/assets/image (41).png" alt=""><figcaption></figcaption></figure></div>
 
 The experiment is now ready to start. Start the experiment by pressing the blue **Start** button on the top right of the page.&#x20;
 
-Required parameters: Any experiment that is missing Decision Points, Conditions, or Include Lists will not be able to start--experiments are required to have at least one of these parameters. If any required parameters are missing, the Start button will be greyed out. Exclude lists and Metrics are not required for the experiment to start.&#x20;
+Required parameters: An experiment can only start when it has at least one Decision Point, at least one Condition, and condition weights that total 100%. If any of these is missing, the Start button will be greyed out. Include lists, exclude lists and metrics are not required to start, but note that with no include list (and **Include All** turned off), no participants will be enrolled in the experiment.&#x20;
 
-See the menu item on **Metrics** for detailed information on how to define metrics in an experiment. &#x20;
+See [Metrics](../developer-guide/reference/metrics.md) in the Developer Guide for detailed information on how metrics are defined and logged. &#x20;
 
 
 

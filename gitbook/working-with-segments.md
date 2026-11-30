@@ -28,15 +28,15 @@ When you click 'Add List' you'll need to choose the list type.
 
 For type 'Segment', you'll choose one from a list of available segments that have already been created in your segment's context. Adding a list of type 'Segment' will include all the users and groups (and segments) in the selected segment's lists.
 
-For type 'individual' or any of the 'Group:...' types, you'll add the ids to be included in the 'values' field - either by typing them in individually or uploading a csv file.
+For type 'Individual' or any of the group types, you'll give the list a name and an optional description. After you click 'Create', you'll be taken to the list's details page, where you add the ids: click 'Add Values' to type or paste them (separated by commas or new lines), or use 'Import CSV' in the menu to upload a CSV file with one column of ids and no header.
 
 <figure><img src=".gitbook/assets/Screenshot 2025-05-29 at 4.52.26 PM.png" alt=""><figcaption></figcaption></figure>
 
-This lists now appear on the segment's page, from which you can edit/view/delete them. You can also import and export lists (json format),
+These lists now appear on the segment's page, from which you can edit/view/delete them. You can also import and export lists (JSON format).
 
 <figure><img src=".gitbook/assets/Screenshot 2025-05-29 at 5.17.11 PM.png" alt=""><figcaption></figcaption></figure>
 
-and perform similar actions for the entire segment.
+You can perform similar actions for the entire segment.
 
 <figure><img src=".gitbook/assets/Screenshot 2025-05-29 at 5.03.00 PM.png" alt=""><figcaption></figcaption></figure>
 
@@ -48,3 +48,6 @@ When a segment is used in any experiments or feature flags, those usages will sh
 
 <figure><img src=".gitbook/assets/Screenshot 2025-05-29 at 5.12.22 PM.png" alt=""><figcaption></figcaption></figure>
 
+## Global Excludes
+
+The Segments page also has a **Global Excludes** card, listing the segments to be excluded globally. Each app context has one **Global Exclude** segment, created automatically. Users, groups and segments added to its lists are excluded from every experiment in that app context, regardless of the experiment's own include lists. Global excludes apply to experiments only, not to feature flags.
