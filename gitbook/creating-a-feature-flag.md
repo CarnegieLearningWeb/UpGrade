@@ -47,7 +47,7 @@ In this example, we will define an include list to specify which users should ex
 5. Click **Create**. You'll be taken to the list's details page.
 6. Click **Add Values** and enter the user IDs that should be included, separated by commas or new lines (e.g., `user1, user2, user3`). You can also use **Import CSV** in the menu to upload them from a CSV file.
 
-<figure><img src=".gitbook/assets/Screenshot 2024-10-09 at 10.05.20 PM.png" alt=""><figcaption></figcaption></figure>
+<figure><img src=".gitbook/assets/ff-include-users.png" alt="Add Include List modal for an Individual list"><figcaption></figcaption></figure>
 
 The include list will appear in the **Include Lists** section of the feature flag's details page, where you can enable or disable it as needed.
 

@@ -30,7 +30,7 @@ For type 'Segment', you'll choose one from a list of available segments that hav
 
 For type 'Individual' or any of the group types, you'll give the list a name and an optional description. After you click 'Create', you'll be taken to the list's details page, where you add the ids: click 'Add Values' to type or paste them (separated by commas or new lines), or use 'Import CSV' in the menu to upload a CSV file with one column of ids and no header.
 
-<figure><img src=".gitbook/assets/Screenshot 2025-05-29 at 4.52.26 PM.png" alt=""><figcaption></figcaption></figure>
+<figure><img src=".gitbook/assets/list-users.png" alt="Add List modal for an Individual list"><figcaption></figcaption></figure>
 
 These lists now appear on the segment's page, from which you can edit/view/delete them. You can also import and export lists (JSON format).
 
@@ -42,7 +42,7 @@ You can perform similar actions for the entire segment.
 
 ## Using Segments
 
-To use a segment for inclusion in, or exclusion from, a feature flag or experiment, see the instructions for adding inclusions and exclusions of type 'segment' in [Creating an Experiment](creating-an-experiment/inclusion-and-exclusion.md) or [Creating a Feature Flag](creating-a-feature-flag.md).&#x20;
+To use a segment for inclusion in, or exclusion from, a feature flag or experiment, see the instructions for adding inclusions and exclusions of type 'segment' in [Creating a New Experiment](creating-an-experiment/README.md) or [Creating a Feature Flag](creating-a-feature-flag.md).&#x20;
 
 When a segment is used in any experiments or feature flags, those usages will show up in the 'Used By' tab of the segment's page.
 

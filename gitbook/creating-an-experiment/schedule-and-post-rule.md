@@ -14,7 +14,7 @@ Required parameters are:
 
 When all required parameters of an experiment have been set, the Start button will be available. If a required parameter is deleted, the Start button will revert to grey. Click **Start** and confirm to start the experiment.&#x20;
 
-Include lists are not required to start, but with no include list (and **Include All** turned off), no participants will be enrolled. See [Inclusion and Exclusion](inclusion-and-exclusion.md).&#x20;
+Include lists are not required to start, but with no include list (and **Include All** turned off), no participants will be enrolled. See [Creating a New Experiment](README.md).&#x20;
 
 <div data-with-frame="true"><figure><img src="../.gitbook/assets/Screenshot 2026-01-26 at 3.51.47 PM.png" alt=""><figcaption></figcaption></figure></div>
 
