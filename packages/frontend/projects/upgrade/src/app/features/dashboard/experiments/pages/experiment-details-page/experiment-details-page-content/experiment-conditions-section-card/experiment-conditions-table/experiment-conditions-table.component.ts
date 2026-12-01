@@ -15,6 +15,11 @@ import {
 } from '../../../../../../../../core/experiments/store/experiments.model';
 import { SharedModule } from '../../../../../../../../shared/shared.module';
 import { Prior } from 'upgrade_types';
+import { ExperimentFactor } from '../../../../../../../../core/experiments/store/experiments.model';
+import {
+  getConditionLevelForFactor,
+  sortByOrder,
+} from '../../../../../../../../core/experiments/factorial-helper.service';
 
 @Component({
   selector: 'app-experiment-conditions-table',
@@ -40,15 +45,38 @@ export class ExperimentConditionsTableComponent {
   @Input() actionsTooltip?: string = '';
   @Input() isThompsonSamplingExperiment = false;
   @Input() prior?: Record<string, Prior>;
+  /**
+   * Set for a factorial experiment: the condition column is replaced by one column per factor showing the
+   * condition's level, and conditions (generated from the factors) have no row actions.
+   */
+  @Input() set factors(factors: ExperimentFactor[] | null | undefined) {
+    this.orderedFactors = factors ? sortByOrder(factors) : null;
+  }
+  orderedFactors: ExperimentFactor[] | null = null;
   @Output() rowAction = new EventEmitter<ExperimentConditionRowActionEvent>();
   @Output() editWeights = new EventEmitter<ExperimentCondition[]>();
   @Output() editPrior = new EventEmitter<ExperimentCondition[]>();
 
+  get isFactorial(): boolean {
+    return !!this.orderedFactors;
+  }
+
   get displayedColumns(): string[] {
-    if (this.isThompsonSamplingExperiment) {
-      return ['condition', 'priorSuccesses', 'priorFailures', 'priorEdit', 'description', 'actions'];
+    const algorithmColumns = this.isThompsonSamplingExperiment
+      ? ['priorSuccesses', 'priorFailures', 'priorEdit']
+      : ['weight', 'weightEdit'];
+    if (this.isFactorial) {
+      return [...this.orderedFactors.map((_factor, index) => this.factorColumnId(index)), ...algorithmColumns];
     }
-    return ['condition', 'weight', 'weightEdit', 'description', 'actions'];
+    return ['condition', ...algorithmColumns, 'description', 'actions'];
+  }
+
+  factorColumnId(index: number): string {
+    return `factor-${index}`;
+  }
+
+  getLevelName(condition: ExperimentCondition, factor: ExperimentFactor): string {
+    return getConditionLevelForFactor(condition, factor)?.name ?? '';
   }
 
   readonly WEIGHT_ADAPTIVE_TOOLTIP_KEY = THOMPSON_SAMPLING_WEIGHT_TOOLTIP_KEY;

@@ -1,0 +1,94 @@
+<app-common-dialog
+  [title]="config.title"
+  [cancelBtnLabel]="config.cancelBtnLabel"
+  [primaryActionBtnLabel]="config.primaryActionBtnLabel"
+  [primaryActionBtnColor]="config.primaryActionBtnColor"
+  [primaryActionBtnDisabled]="isPrimaryButtonDisabled$ | async"
+  (primaryActionBtnClicked)="onPrimaryActionBtnClicked()"
+>
+  <form [formGroup]="factorForm" class="form-standard dense-3">
+    <mat-form-field appearance="outline">
+      <mat-label class="ft-14-400">{{
+        'experiments.upsert-factor-modal.factor-name.label.text' | translate
+      }}</mat-label>
+      <input matInput formControlName="name" placeholder="e.g., Question Type" class="ft-14-400" appTrimInput />
+      @if (factorForm.get('name')?.hasError('duplicateName')) {
+      <mat-error class="ft-12-400">
+        {{ 'experiments.upsert-factor-modal.duplicate-factor.error.text' | translate }}
+      </mat-error>
+      } @else if (factorForm.get('name')?.hasError('forbiddenCharacters')) {
+      <mat-error class="ft-12-400">
+        {{ 'experiments.upsert-factor-modal.forbidden-characters.error.text' | translate }}
+      </mat-error>
+      } @else {
+      <mat-hint class="form-hint ft-12-400">
+        {{ 'experiments.upsert-factor-modal.factor-name.hint.text' | translate }}
+      </mat-hint>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label class="ft-14-400">{{
+        'experiments.upsert-factor-modal.description.label.text' | translate
+      }}</mat-label>
+      <input matInput formControlName="description" class="ft-14-400" appTrimInput />
+    </mat-form-field>
+
+    <div class="levels-section">
+      <span class="section-label ft-14-600">{{ 'experiments.upsert-factor-modal.levels.title.text' | translate }}</span>
+      <span class="section-hint ft-12-400">{{ 'experiments.upsert-factor-modal.levels.hint.text' | translate }}</span>
+
+      <div formArrayName="levels" class="level-rows">
+        @for (level of levels.controls; track level; let i = $index) {
+        <div class="level-row" [formGroupName]="i">
+          <mat-form-field appearance="outline" class="level-name">
+            <mat-label class="ft-14-400">{{
+              'experiments.upsert-factor-modal.level-name.label.text' | translate
+            }}</mat-label>
+            <input matInput formControlName="name" class="ft-14-400" appTrimInput />
+            @if (level.get('name')?.hasError('duplicateName')) {
+            <mat-error class="ft-12-400">
+              {{ 'experiments.upsert-factor-modal.duplicate-level.error.text' | translate }}
+            </mat-error>
+            } @else if (level.get('name')?.hasError('forbiddenCharacters')) {
+            <mat-error class="ft-12-400">
+              {{ 'experiments.upsert-factor-modal.forbidden-characters.error.text' | translate }}
+            </mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="level-payload">
+            <mat-label class="ft-14-400">{{
+              'experiments.upsert-factor-modal.level-payload.label.text' | translate
+            }}</mat-label>
+            <input matInput formControlName="payload" class="ft-14-400" appTrimInput />
+          </mat-form-field>
+          <div
+            class="button-wrapper"
+            [matTooltip]="'experiments.upsert-factor-modal.remove-level.tooltip.text' | translate"
+            matTooltipPosition="above"
+          >
+            <button
+              mat-icon-button
+              type="button"
+              class="remove-level-button"
+              [disabled]="levels.length <= MIN_FACTOR_LEVELS"
+              (click)="removeLevel(i)"
+            >
+              <mat-icon>delete_outline</mat-icon>
+            </button>
+          </div>
+        </div>
+        }
+      </div>
+
+      <button mat-button type="button" color="primary" class="add-level-button" (click)="addLevel()">
+        <mat-icon>add</mat-icon>
+        {{ 'experiments.upsert-factor-modal.add-level.button.text' | translate }}
+      </button>
+    </div>
+
+    <span class="regenerate-note ft-12-400">
+      {{ 'experiments.upsert-factor-modal.conditions-regenerated.text' | translate }}
+    </span>
+  </form>
+</app-common-dialog>

@@ -531,6 +531,7 @@ export const selectSectionCardRestriction = (cardType: EXPERIMENT_SECTION_CARD_T
     if (state === EXPERIMENT_STATE.RUNNING) {
       const isRestrictedCard = [
         EXPERIMENT_SECTION_CARD_TYPE.DECISION_POINTS,
+        EXPERIMENT_SECTION_CARD_TYPE.FACTORS,
         EXPERIMENT_SECTION_CARD_TYPE.CONDITIONS,
       ].includes(cardType);
 
@@ -544,7 +545,8 @@ export const selectSectionCardRestriction = (cardType: EXPERIMENT_SECTION_CARD_T
 
     // Paused: Only Conditions disabled; Decision Points remain editable to allow adding pending DPs
     if (state === EXPERIMENT_STATE.PAUSED) {
-      if (cardType === EXPERIMENT_SECTION_CARD_TYPE.CONDITIONS) {
+      // Factors generate the conditions, so they're locked whenever the conditions are
+      if ([EXPERIMENT_SECTION_CARD_TYPE.FACTORS, EXPERIMENT_SECTION_CARD_TYPE.CONDITIONS].includes(cardType)) {
         return {
           isDisabled: true,
           tooltipKey: `experiments.details.restrictions.${cardType}-paused.text`,

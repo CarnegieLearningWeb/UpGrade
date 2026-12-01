@@ -1,13 +1,18 @@
 @if (vm$ | async; as vm) { @let canShowActions = vm.permissions?.experiments.update &&
 !vm.restriction.shouldHideActions; @let restrictionTooltip = vm.restriction.tooltipKey | translate; @let appContext =
-vm.experiment.context[0];
+vm.experiment.context[0]; @let isFactorial = isFactorialExperiment(vm.experiment);
 
 <app-common-section-card>
   <!-- header-left -->
   <app-common-section-card-title-header
     header-left
     [title]="'experiments.details.conditions.card.title.text' | translate"
-    [subtitle]="'experiments.details.conditions.card.subtitle.text' | translate"
+    [subtitle]="
+      (isFactorial
+        ? 'experiments.details.conditions.card.factorial-subtitle.text'
+        : 'experiments.details.conditions.card.subtitle.text'
+      ) | translate
+    "
     [tableRowCount]="vm.experiment.conditions?.length || 0"
     [warningMessageKeys]="weightWarningText$ | async"
   ></app-common-section-card-title-header>
@@ -15,7 +20,7 @@ vm.experiment.context[0];
   <!-- header-right -->
   <app-common-section-card-action-buttons
     header-right
-    [showPrimaryButton]="canShowActions"
+    [showPrimaryButton]="canShowActions && !isFactorial"
     [primaryButtonText]="'experiments.details.add-condition.button.text' | translate"
     [primaryActionBtnDisabled]="vm.restriction.isDisabled"
     [primaryButtonTooltip]="restrictionTooltip"
@@ -36,6 +41,7 @@ vm.experiment.context[0];
     [actionsTooltip]="restrictionTooltip"
     [isThompsonSamplingExperiment]="isThompsonSamplingExperiment(vm.experiment)"
     [prior]="$safeNavigationMigration(vm.experiment.thompsonSamplingConfig?.priors)"
+    [factors]="isFactorial ? vm.experiment.factors || [] : null"
     (rowAction)="onRowAction($event, vm.experiment.id, appContext)"
     (editWeights)="onEditWeights($event, vm.experiment)"
     (editPrior)="onEditPrior($event, vm.experiment)"

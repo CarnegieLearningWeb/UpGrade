@@ -21,6 +21,11 @@
       [isSectionCardExpanded]="isSectionCardExpanded"
       section-card
     ></app-experiment-decision-points-section-card>
+    } @if (activeTabIndex === 0 && isFactorialExperiment(experiment)) {
+    <app-experiment-factors-section-card
+      [isSectionCardExpanded]="isSectionCardExpanded"
+      section-card
+    ></app-experiment-factors-section-card>
     } @if (activeTabIndex === 0) {
     <app-experiment-conditions-section-card
       [isSectionCardExpanded]="isSectionCardExpanded"

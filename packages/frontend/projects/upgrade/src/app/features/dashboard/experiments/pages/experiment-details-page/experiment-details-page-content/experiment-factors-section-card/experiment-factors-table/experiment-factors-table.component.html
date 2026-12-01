@@ -1,0 +1,107 @@
+<div class="table-container">
+  @if (isLoading$ | async) {
+  <mat-progress-bar class="spinner" mode="indeterminate"></mat-progress-bar>
+  }
+
+  <table mat-table [dataSource]="factors" [ngClass]="{ 'no-data': !factors?.length }" class="factors-table">
+    <!-- Factor Column -->
+    <ng-container matColumnDef="factor">
+      <th mat-header-cell *matHeaderCellDef class="factor-column ft-14-600">
+        {{ FACTOR_TRANSLATION_KEYS.FACTOR | translate }}
+      </th>
+      <td mat-cell *matCellDef="let factor" class="factor-column ft-14-400">
+        <span [appTextOverflowTooltip]="factor.name" matTooltipPosition="above" class="line-clamp-1">
+          {{ factor.name }}
+        </span>
+      </td>
+    </ng-container>
+
+    <!-- Levels Column -->
+    <ng-container matColumnDef="levels">
+      <th mat-header-cell *matHeaderCellDef class="levels-column ft-14-600">
+        {{ FACTOR_TRANSLATION_KEYS.LEVELS | translate }}
+      </th>
+      <td mat-cell *matCellDef="let factor" class="levels-column ft-14-400">
+        <ul class="level-list">
+          @for (level of factor.levels; track level.id) {
+          <li class="level-item">
+            <span class="level-name">{{ level.name }}</span>
+            @if (level.payload?.value) {
+            <span
+              class="level-payload ft-12-400"
+              [appTextOverflowTooltip]="level.payload.value"
+              matTooltipPosition="above"
+              >{{ level.payload.value }}</span
+            >
+            }
+          </li>
+          }
+        </ul>
+      </td>
+    </ng-container>
+
+    <!-- Description Column -->
+    <ng-container matColumnDef="description">
+      <th mat-header-cell *matHeaderCellDef class="description-column ft-14-600">
+        {{ FACTOR_TRANSLATION_KEYS.DESCRIPTION | translate }}
+      </th>
+      <td mat-cell *matCellDef="let factor" class="description-column ft-14-400">
+        <span [appTextOverflowTooltip]="factor.description" matTooltipPosition="above" class="line-clamp-2">
+          {{ factor.description }}
+        </span>
+      </td>
+    </ng-container>
+
+    <!-- Actions Column -->
+    <ng-container matColumnDef="actions">
+      <th mat-header-cell *matHeaderCellDef class="actions-column ft-14-600">
+        @if (showActions) {
+        {{ FACTOR_TRANSLATION_KEYS.ACTIONS | translate }}
+        }
+      </th>
+      <td mat-cell *matCellDef="let factor" class="actions-column ft-14-400 dense-2">
+        @if (showActions) {
+        <div
+          class="button-wrapper"
+          [matTooltip]="actionsTooltip"
+          [matTooltipDisabled]="!actionsDisabled"
+          matTooltipPosition="above"
+        >
+          <button
+            mat-icon-button
+            class="action-button"
+            [disabled]="actionsDisabled"
+            (click)="onEditButtonClick(factor)"
+          >
+            <mat-icon>edit</mat-icon>
+          </button>
+        </div>
+        <div
+          class="button-wrapper"
+          [matTooltip]="actionsTooltip"
+          [matTooltipDisabled]="!actionsDisabled"
+          matTooltipPosition="above"
+        >
+          <button
+            mat-icon-button
+            class="action-button"
+            [disabled]="actionsDisabled"
+            (click)="onDeleteButtonClick(factor)"
+          >
+            <mat-icon>delete_outline</mat-icon>
+          </button>
+        </div>
+        }
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
+    <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+
+    <tr *matNoDataRow>
+      <td class="ft-14-400" [attr.colspan]="displayedColumns.length">
+        {{ 'experiments.details.factors.card.no-data-row.text' | translate }}
+      </td>
+    </tr>
+  </table>
+</div>

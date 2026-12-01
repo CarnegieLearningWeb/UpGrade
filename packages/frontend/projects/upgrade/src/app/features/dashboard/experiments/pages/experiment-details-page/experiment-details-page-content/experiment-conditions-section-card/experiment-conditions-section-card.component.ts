@@ -27,6 +27,7 @@ import { ConditionHelperService } from '../../../../../../../core/experiments/co
 import { selectConditionWeightsValid } from '../../../../../../../core/experiments/store/experiments.selectors';
 import { Store } from '@ngrx/store';
 import { ThompsonSamplingHelperService } from '../../../../../../../core/experiments/thompson-sampling-helper.service';
+import { isFactorialExperiment } from '../../../../../../../core/experiments/factorial-helper.service';
 
 @Component({
   selector: 'app-experiment-conditions-section-card',
@@ -78,6 +79,8 @@ export class ExperimentConditionsSectionCardComponent implements OnInit {
       }))
     );
   }
+
+  readonly isFactorialExperiment = isFactorialExperiment;
 
   isThompsonSamplingExperiment(experiment: Experiment) {
     return this.thompsonSamplingHelperService.isThompsonSamplingExperiment(experiment);

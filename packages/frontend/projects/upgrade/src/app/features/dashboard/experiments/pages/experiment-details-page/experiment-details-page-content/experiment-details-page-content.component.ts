@@ -9,6 +9,7 @@ import { SharedModule } from '../../../../../../shared/shared.module';
 import { ExperimentOverviewDetailsSectionCardComponent } from './experiment-overview-details-section-card/experiment-overview-details-section-card.component';
 import { ExperimentDecisionPointsSectionCardComponent } from './experiment-decision-points-section-card/experiment-decision-points-section-card.component';
 import { ExperimentConditionsSectionCardComponent } from './experiment-conditions-section-card/experiment-conditions-section-card.component';
+import { ExperimentFactorsSectionCardComponent } from './experiment-factors-section-card/experiment-factors-section-card.component';
 import { ExperimentInclusionsSectionCardComponent } from './experiment-inclusions-section-card/experiment-inclusions-section-card.component';
 import { ExperimentExclusionsSectionCardComponent } from './experiment-exclusions-section-card/experiment-exclusions-section-card.component';
 import { ExperimentMetricsSectionCardComponent } from './experiment-metrics-section-card/experiment-metrics-section-card.component';
@@ -26,6 +27,7 @@ import { Experiment } from '../../../../../../core/experiments/store/experiments
 import { SegmentsService } from '../../../../../../core/segments/segments.service';
 import { ThompsonSamplingHelperService } from '../../../../../../core/experiments/thompson-sampling-helper.service';
 import { ASSIGNMENT_ALGORITHM } from 'upgrade_types';
+import { isFactorialExperiment } from '../../../../../../core/experiments/factorial-helper.service';
 
 @Component({
   selector: 'app-experiment-details-page-content',
@@ -36,6 +38,7 @@ import { ASSIGNMENT_ALGORITHM } from 'upgrade_types';
     CommonSectionCardListComponent,
     ExperimentOverviewDetailsSectionCardComponent,
     ExperimentDecisionPointsSectionCardComponent,
+    ExperimentFactorsSectionCardComponent,
     ExperimentConditionsSectionCardComponent,
     ExperimentPayloadsSectionCardComponent,
     ExperimentInclusionsSectionCardComponent,
@@ -58,6 +61,7 @@ export class ExperimentDetailsPageContentComponent implements OnInit, OnDestroy 
   detailsPageError$: Observable<DetailsPageError | null>;
   experimentIdSub: Subscription;
   shouldShowRewardFeedback$: Observable<boolean>;
+  readonly isFactorialExperiment = isFactorialExperiment;
 
   readonly pageErrorConfig: CommonPageErrorConfig = {
     notFoundTitleKey: 'experiments.details-page-error.not-found.title.text',

@@ -67,6 +67,14 @@
       padding-left: 32px;
     }
 
+    .factor-column {
+      padding-right: 16px;
+
+      &:first-of-type {
+        padding-left: 32px;
+      }
+    }
+
     .weight-column {
       width: 10%;
       min-width: 72px;

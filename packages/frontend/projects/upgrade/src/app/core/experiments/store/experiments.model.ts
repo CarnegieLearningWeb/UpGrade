@@ -123,6 +123,7 @@ export enum PAUSE_BEHAVIOR_MODAL_MODE {
  */
 export enum EXPERIMENT_SECTION_CARD_TYPE {
   DECISION_POINTS = 'decision-points',
+  FACTORS = 'factors',
   CONDITIONS = 'conditions',
   INCLUSIONS = 'inclusions',
   EXCLUSIONS = 'exclusions',
@@ -217,6 +218,7 @@ export interface ExperimentDecisionPoint {
 }
 
 export interface ExperimentFactor {
+  id?: string;
   name: string;
   description: string;
   order: number;
@@ -566,6 +568,8 @@ export interface UpdateExperimentDecisionPointsRequest {
 export interface UpdateExperimentConditionsRequest {
   experiment: Experiment;
   conditions: ExperimentCondition[];
+  /** A factorial factor edit, which regenerates the conditions; only changes the notification text. */
+  isFactorUpdate?: boolean;
 }
 
 export interface UpdateExperimentMetricsRequest {
@@ -702,6 +706,11 @@ export enum EXPERIMENT_ROW_ACTION {
 export interface ExperimentDecisionPointRowActionEvent {
   action: EXPERIMENT_ROW_ACTION;
   decisionPoint: ExperimentDecisionPoint;
+}
+
+export interface ExperimentFactorRowActionEvent {
+  action: EXPERIMENT_ROW_ACTION;
+  factor: ExperimentFactor;
 }
 
 export interface ExperimentConditionRowActionEvent {
