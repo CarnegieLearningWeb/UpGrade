@@ -1,8 +1,8 @@
 import 'reflect-metadata';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
-import { ExperimentDTO } from '../../../src/api/DTO/ExperimentDTO';
-import { ASSIGNMENT_UNIT, ASSIGNMENT_ALGORITHM } from 'upgrade_types';
+import { ExperimentDTO, isFactorialDesignConsistent } from '../../../src/api/DTO/ExperimentDTO';
+import { ASSIGNMENT_UNIT, ASSIGNMENT_ALGORITHM, EXPERIMENT_TYPE } from 'upgrade_types';
 
 describe('ExperimentDTO', () => {
   describe('assignmentAlgorithm / assignmentUnit compatibility', () => {
@@ -41,6 +41,80 @@ describe('ExperimentDTO', () => {
       const errors = await validate(dto, { skipMissingProperties: true });
 
       expect(errors.some((e) => e.property === 'assignmentAlgorithm')).toBe(false);
+    });
+  });
+
+  describe('factorial design consistency', () => {
+    const color = { id: 'factor-color', levels: [{ id: 'red' }, { id: 'blue' }] };
+    const shape = { id: 'factor-shape', levels: [{ id: 'circle' }] };
+    const combination = (...levelIds: string[]) => ({
+      levelCombinationElements: levelIds.map((id) => ({ level: { id } })),
+    });
+
+    it('allows a factorial experiment with no conditions yet, whatever its factors', () => {
+      expect(isFactorialDesignConsistent({ type: EXPERIMENT_TYPE.FACTORIAL, factors: [], conditions: [] })).toBe(true);
+      expect(isFactorialDesignConsistent({ type: EXPERIMENT_TYPE.FACTORIAL, factors: [color], conditions: [] })).toBe(
+        true
+      );
+    });
+
+    it('allows conditions that each combine one level of every factor', () => {
+      expect(
+        isFactorialDesignConsistent({
+          type: EXPERIMENT_TYPE.FACTORIAL,
+          factors: [color, shape],
+          conditions: [combination('red', 'circle'), combination('blue', 'circle')],
+        })
+      ).toBe(true);
+    });
+
+    it('rejects conditions on a single-factor experiment', () => {
+      expect(
+        isFactorialDesignConsistent({
+          type: EXPERIMENT_TYPE.FACTORIAL,
+          factors: [color],
+          conditions: [combination('red'), combination('blue')],
+        })
+      ).toBe(false);
+    });
+
+    it('rejects a condition missing a factor, repeating a factor, or naming an unknown level', () => {
+      const check = (condition: ReturnType<typeof combination>) =>
+        isFactorialDesignConsistent({
+          type: EXPERIMENT_TYPE.FACTORIAL,
+          factors: [color, shape],
+          conditions: [condition],
+        });
+
+      expect(check(combination('red'))).toBe(false);
+      expect(check(combination('red', 'blue'))).toBe(false);
+      expect(check(combination('red', 'square'))).toBe(false);
+    });
+
+    it('ignores simple experiments', () => {
+      expect(
+        isFactorialDesignConsistent({ type: EXPERIMENT_TYPE.SIMPLE, factors: [], conditions: [combination()] })
+      ).toBe(true);
+    });
+
+    it('reports the violation on the type property', async () => {
+      const dto = plainToInstance(ExperimentDTO, {
+        type: EXPERIMENT_TYPE.FACTORIAL,
+        factors: [{ ...color, name: 'Color', order: 1, levels: [{ id: 'red', name: 'Red' }] }],
+        conditions: [
+          {
+            id: 'condition-1',
+            conditionCode: 'Color=Red',
+            assignmentWeight: 100,
+            order: 1,
+            levelCombinationElements: [{ id: 'lce-1', level: { id: 'red', name: 'Red' } }],
+          },
+        ],
+      });
+
+      const errors = await validate(dto, { skipMissingProperties: true });
+
+      expect(errors.find((e) => e.property === 'type')?.constraints).toHaveProperty('isFactorialDesignConsistent');
     });
   });
 

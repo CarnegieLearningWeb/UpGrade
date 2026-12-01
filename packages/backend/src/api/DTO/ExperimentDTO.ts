@@ -467,7 +467,59 @@ abstract class BaseExperimentWithoutPayload {
 
   @IsNotEmpty()
   @IsEnum(EXPERIMENT_TYPE)
+  @IsFactorialDesignConsistent()
   public type: EXPERIMENT_TYPE;
+}
+
+/**
+ * A factorial experiment's conditions are level combinations, one level from every factor. The design is
+ * saved a factor at a time, so an experiment with no conditions yet may have any number of factors, but once
+ * it has conditions it needs at least two factors and every condition must combine exactly one level of each.
+ *
+ * Two factors is the floor because a one-factor "factorial" is a simple experiment, and it breaks
+ * Thompson Sampling: for a single-level combination, `/assign` reports the level's payload (or name) as the
+ * condition, not the stored `conditionCode` that `/mark` matches the client-reported condition against.
+ */
+export function isFactorialDesignConsistent(experiment: {
+  type?: EXPERIMENT_TYPE;
+  factors?: { levels?: { id?: string }[] }[];
+  conditions?: { levelCombinationElements?: { level?: { id?: string } }[] }[];
+}): boolean {
+  if (experiment?.type !== EXPERIMENT_TYPE.FACTORIAL || !experiment.conditions?.length) {
+    return true;
+  }
+  const factors = experiment.factors || [];
+  if (factors.length < 2) {
+    return false;
+  }
+  const factorIndexByLevelId = new Map<string, number>();
+  factors.forEach((factor, factorIndex) =>
+    (factor.levels || []).forEach((level) => factorIndexByLevelId.set(level?.id, factorIndex))
+  );
+  return experiment.conditions.every((condition) => {
+    const elements = condition.levelCombinationElements || [];
+    const factorIndexes = new Set(elements.map((element) => factorIndexByLevelId.get(element?.level?.id)));
+    return elements.length === factors.length && factorIndexes.size === factors.length && !factorIndexes.has(undefined);
+  });
+}
+
+function IsFactorialDesignConsistent(validationOptions?: ValidationOptions) {
+  return function (object: any, propertyName: string) {
+    registerDecorator({
+      name: 'isFactorialDesignConsistent',
+      target: object.constructor,
+      propertyName: propertyName,
+      options: validationOptions,
+      validator: {
+        validate(_typeValue: any, args: ValidationArguments) {
+          return isFactorialDesignConsistent(args.object as any);
+        },
+        defaultMessage() {
+          return 'A factorial experiment with conditions must have at least two factors, and every condition must combine exactly one level from each factor.';
+        },
+      },
+    });
+  };
 }
 
 function IsAssignmentUnitGroupConsistent(validationOptions?: ValidationOptions) {

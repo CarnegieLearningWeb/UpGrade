@@ -283,6 +283,62 @@ describe('ExperimentController adaptive config wiring', () => {
       expect(experimentService.update).toHaveBeenCalledTimes(1);
     });
 
+    describe('factorial factors/levels once the experiment has started', () => {
+      const buildFactors = (overrides: { levelName?: string; levelPayload?: string; description?: string } = {}) => [
+        {
+          id: 'factor-1',
+          name: 'Color',
+          order: 1,
+          description: overrides.description ?? '',
+          levels: [
+            {
+              id: 'level-1',
+              name: overrides.levelName ?? 'Red',
+              order: 1,
+              payload: { type: 'string', value: overrides.levelPayload ?? '' },
+            },
+            { id: 'level-2', name: 'Blue', order: 2, payload: { type: 'string', value: '' } },
+          ],
+        },
+        { id: 'factor-2', name: 'Shape', order: 2, levels: [{ id: 'level-3', name: 'Circle', order: 1 }] },
+      ];
+      const conditions = [{ id: 'condition-1', conditionCode: 'Color=Red; Shape=Circle', assignmentWeight: 100 }];
+
+      it('rejects a level rename', async () => {
+        experimentService.getSingleExperiment.mockResolvedValue({
+          id: 'experiment-1',
+          state: EXPERIMENT_STATE.RUNNING,
+          conditions,
+          factors: buildFactors(),
+        });
+        const experiment = { id: 'experiment-1', conditions, factors: buildFactors({ levelName: 'Crimson' }) } as any;
+
+        await expect(controller.update({ id: 'experiment-1' } as any, experiment, {} as any, request)).rejects.toThrow(
+          /cannot be modified/
+        );
+        expect(experimentService.update).not.toHaveBeenCalled();
+      });
+
+      it('allows a level payload or factor description change', async () => {
+        experimentService.getSingleExperiment.mockResolvedValue({
+          id: 'experiment-1',
+          state: EXPERIMENT_STATE.RUNNING,
+          conditions,
+          factors: buildFactors(),
+        });
+        const experiment = {
+          id: 'experiment-1',
+          conditions,
+          factors: buildFactors({ levelPayload: 'red.png', description: 'which color' }),
+        } as any;
+        experimentService.update.mockResolvedValue({ id: 'experiment-1', conditions });
+
+        await controller.update({ id: 'experiment-1' } as any, experiment, {} as any, request);
+
+        expect(experimentService.update).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('rejects switching the assignment algorithm from Thompson Sampling to something else, even on an inactive experiment', async () => {
       const previousExperiment = {
         id: 'experiment-1',
