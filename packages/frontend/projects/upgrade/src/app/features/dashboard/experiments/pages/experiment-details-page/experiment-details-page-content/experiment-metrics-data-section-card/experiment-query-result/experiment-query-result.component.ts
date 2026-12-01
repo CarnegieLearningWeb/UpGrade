@@ -82,6 +82,14 @@ export class ExperimentQueryResultComponent implements OnInit, OnDestroy {
 
   constructor(private analysisService: AnalysisService) {}
 
+  /**
+   * The experiment's factors in order. The experiment is store state, so it's sorted into a copy rather than
+   * reassigning `experiment.factors`, which mutated a frozen ngrx object.
+   */
+  get orderedFactors(): ExperimentFactor[] {
+    return this.sortFactorsByOrderAscending(this.experiment?.factors || []);
+  }
+
   ngOnInit() {
     const queryIds = [];
     this.experimentType = this.experiment?.type;
@@ -89,8 +97,7 @@ export class ExperimentQueryResultComponent implements OnInit, OnDestroy {
     if (this.experimentType === EXPERIMENT_TYPE.FACTORIAL) {
       this.setMaxLevelsCount();
       // sort the factors:
-      this.experiment.factors = this.sortFactorsByOrderAscending(this.experiment.factors);
-      this.experiment.factors.map((factor) => {
+      this.orderedFactors.map((factor) => {
         this.factors.push(factor?.name);
         this.displayedColumns.push(factor?.name);
       });
@@ -98,7 +105,7 @@ export class ExperimentQueryResultComponent implements OnInit, OnDestroy {
         this.queries.push(query?.name);
         this.displayedColumns.push(query?.name);
       });
-      this.levels = this.createLevelsMap(this.experiment.factors); // make a flat lookup map one time
+      this.levels = this.createLevelsMap(this.orderedFactors); // make a flat lookup map one time
     } else {
       this.setConditionCount();
     }
@@ -132,7 +139,7 @@ export class ExperimentQueryResultComponent implements OnInit, OnDestroy {
   }
 
   createMultiFactorQueryTableData(result) {
-    const levelCombinationTable = this.factorDataToConditions(this.experiment.factors);
+    const levelCombinationTable = this.factorDataToConditions(this.orderedFactors);
     result.forEach((res) => {
       // fill the result values for each query:
       res.interactionEffect.forEach((data) => {
@@ -197,7 +204,7 @@ export class ExperimentQueryResultComponent implements OnInit, OnDestroy {
       let simpleExperimentResultData: MainEffectGraphData[] = [];
       const factorialExperimentResultData: MainEffectGraphData[][] = [];
       let factorIndex;
-      this.experiment.factors.forEach((factor, factorIndex) => {
+      this.orderedFactors.forEach((factor, factorIndex) => {
         factorialExperimentResultData[factorIndex] = [];
       });
       if (this.experimentType === EXPERIMENT_TYPE.FACTORIAL) {
@@ -248,8 +255,7 @@ export class ExperimentQueryResultComponent implements OnInit, OnDestroy {
       if (this.experimentType === EXPERIMENT_TYPE.FACTORIAL) {
         // prepare all combination series with 0 result
         // sort the factors:
-        this.experiment.factors = this.sortFactorsByOrderAscending(this.experiment.factors);
-        this.experiment.factors.map((factor, index) => {
+        this.orderedFactors.map((factor, index) => {
           factor.levels.map((level) => {
             const levelName = level.name;
             // collect level names in 2 list
@@ -322,7 +328,7 @@ export class ExperimentQueryResultComponent implements OnInit, OnDestroy {
   }
 
   setMaxLevelsCount() {
-    this.experiment.factors.forEach((factor) => {
+    this.orderedFactors.forEach((factor) => {
       const levelCount = factor.levels.length;
       if (levelCount > this.maxLevelCount) {
         this.maxLevelCount = levelCount;
@@ -336,8 +342,7 @@ export class ExperimentQueryResultComponent implements OnInit, OnDestroy {
 
   getFactorIndex(levelId: string): number {
     let factorIndex;
-    this.experiment.factors = this.sortFactorsByOrderAscending(this.experiment.factors);
-    this.experiment.factors.forEach((factor, index) => {
+    this.orderedFactors.forEach((factor, index) => {
       factor.levels.forEach((level) => {
         if (level.id === levelId) {
           factorIndex = index;

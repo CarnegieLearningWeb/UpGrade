@@ -244,6 +244,53 @@ export function cloneFactorialDesignWithNewIds(
   return { factors: clonedFactors, conditions: clonedConditions };
 }
 
+export interface LevelEnrollment {
+  levelId: string;
+  levelName: string;
+  /** Sum of the weights of the conditions that use this level. */
+  weight: number;
+  users: number;
+  groups: number;
+}
+
+export interface FactorEnrollment {
+  factorName: string;
+  levels: LevelEnrollment[];
+}
+
+/**
+ * Enrollment counts per factor and level, summed over the conditions (level combinations) that use each level.
+ * Every participant is enrolled in exactly one condition, so these sums are distinct counts, and each factor's
+ * levels add up to the experiment's total.
+ */
+export function aggregateEnrollmentByFactor(
+  factors: ExperimentFactor[],
+  conditions: ExperimentCondition[],
+  conditionStats: { id: string; users: number; groups: number }[]
+): FactorEnrollment[] {
+  const statsByConditionId = new Map((conditionStats || []).map((stat) => [stat.id, stat]));
+  return sortByOrder(factors).map((factor) => ({
+    factorName: factor.name,
+    levels: sortByOrder(factor.levels).map((level) => {
+      const levelConditions = (conditions || []).filter((condition) =>
+        (condition.levelCombinationElements || []).some((element) => element.level?.id === level.id)
+      );
+      return levelConditions.reduce<LevelEnrollment>(
+        (totals, condition) => {
+          const stat = statsByConditionId.get(condition.id);
+          return {
+            ...totals,
+            weight: Math.round((totals.weight + (condition.assignmentWeight || 0)) * 100) / 100,
+            users: totals.users + (stat?.users || 0),
+            groups: totals.groups + (stat?.groups || 0),
+          };
+        },
+        { levelId: level.id, levelName: level.name, weight: 0, users: 0, groups: 0 }
+      );
+    }),
+  }));
+}
+
 // ============================================================================
 // Service Class
 // ============================================================================

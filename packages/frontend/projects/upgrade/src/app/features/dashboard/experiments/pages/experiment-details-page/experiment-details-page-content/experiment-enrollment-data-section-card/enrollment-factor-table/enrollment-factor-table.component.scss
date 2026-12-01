@@ -1,0 +1,40 @@
+.factor-table-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  .factor-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .factor-name {
+    color: var(--darker-grey);
+  }
+
+  .factor-table {
+    width: 100%;
+    border-radius: 4px;
+    overflow: hidden;
+
+    th {
+      background-color: var(--zircon);
+      color: var(--darker-grey);
+    }
+
+    td {
+      color: var(--black-2);
+    }
+
+    .level-column {
+      padding-left: 16px;
+    }
+
+    .number-column {
+      width: 25%;
+      text-align: right;
+      padding-right: 16px;
+    }
+  }
+}

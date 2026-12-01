@@ -1,0 +1,36 @@
+<div class="factor-table-container">
+  <h6 class="ft-16-700 heading">{{ 'experiments.details.enrollment-data.by-factor.title.text' | translate }}</h6>
+  @for (factorEnrollment of factorEnrollments$ | async; track factorEnrollment.factorName) {
+  <div class="factor-section">
+    <span class="ft-14-600 factor-name">{{ factorEnrollment.factorName }}</span>
+    <table mat-table [dataSource]="factorEnrollment.levels" class="factor-table">
+      <ng-container matColumnDef="level">
+        <th mat-header-cell *matHeaderCellDef class="ft-14-600 level-column">
+          {{ 'experiments.details.enrollment-data.by-factor.level.text' | translate }}
+        </th>
+        <td mat-cell *matCellDef="let level" class="ft-14-400 level-column">{{ level.levelName }}</td>
+      </ng-container>
+      <ng-container matColumnDef="weight">
+        <th mat-header-cell *matHeaderCellDef class="ft-14-600 number-column">
+          {{ 'experiments.details.enrollment-data.by-factor.weight.text' | translate }}
+        </th>
+        <td mat-cell *matCellDef="let level" class="ft-14-400 number-column">{{ level.weight }}</td>
+      </ng-container>
+      <ng-container matColumnDef="users">
+        <th mat-header-cell *matHeaderCellDef class="ft-14-600 number-column">
+          {{ 'experiments.details.enrollment-data.by-factor.users.text' | translate }}
+        </th>
+        <td mat-cell *matCellDef="let level" class="ft-14-400 number-column">{{ level.users }}</td>
+      </ng-container>
+      <ng-container matColumnDef="groups">
+        <th mat-header-cell *matHeaderCellDef class="ft-14-600 number-column">
+          {{ 'experiments.details.enrollment-data.by-factor.groups.text' | translate }}
+        </th>
+        <td mat-cell *matCellDef="let level" class="ft-14-400 number-column">{{ level.groups }}</td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+    </table>
+  </div>
+  }
+</div>
