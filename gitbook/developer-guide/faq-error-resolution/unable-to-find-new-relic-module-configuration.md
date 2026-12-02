@@ -31,4 +31,6 @@ variable `NEW_RELIC_NO_CONFIG_FILE=true`.
 
 ## Solution
 
-You don't need a newrelic configuration for development purposes. Comment out `import 'newrelic/index';` in app.ts and run `npm run dev`
+You don't need a New Relic configuration for development. The backend only loads New Relic when `USE_NEW_RELIC=true`, so set `USE_NEW_RELIC=false` (the default in `.env.example`) in `packages/backend/.env`, then restart the backend with `yarn backend dev` from the repository root.\
+\
+If you do want New Relic enabled without a configuration file, set `NEW_RELIC_NO_CONFIG_FILE=true` instead.

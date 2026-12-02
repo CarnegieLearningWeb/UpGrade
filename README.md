@@ -35,7 +35,7 @@ https://github.com/CarnegieLearningWeb/UpGrade/assets/33730817/86d72930-9fab-494
 
 Find detailed documentation for UpGrade at [UpGrade Documentation](https://upgrade-platform.gitbook.io/docs/).
 
-A 'quick start' guide can be found here: [Quick Start with Docker](https://upgrade-platform.gitbook.io/docs/developer-guide/usage-guide)
+A 'quick start' guide can be found here: [Quick Start with Docker](https://upgrade-platform.gitbook.io/docs/developer-guide/quick-start-running-upgrade-with-docker-on-macos-or-linux)
 
 ## How to Contribute
 

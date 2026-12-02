@@ -10,7 +10,7 @@ description: METRICS env var explained
 
 There are two types of metrics available for collection in UpGrade - Simple metrics and Repeated/Grouped metrics. Simple metrics are collected and overwritten every time new data is available. Simple metrics are used for things like the total time spent in the educational app, or the number of login sessions. Previous values are irrelevant and are not kept. Repeated metrics are the opposite - each logged metric is saved and UpGrade can perform simple statistics on the collection. Repeated metrics are used for things like quizzes that allow multiple attempts or other repeated, measurable tasks. Repeated (or Grouped) metrics are defined by a class and a key. The class could be "Quizzes" and repeated metrics under that class could be the score and pass/fail status of "Quiz 1", "Quiz 2", and "Quiz 3". Your application does not have to allow students to attempt the Repeated metric multiple times. It can also be used to group related metrics.
 
-Within these two types of metrics, metrics can be categorical or continuous. Continuous metrics are numerical and can take on any number value. Categorical metrics have discrete, separate groups and the groups must be defined in the environment variable. Metrics can also be defined using the add-metrics editor found under "Profile" in the UI, or programmatically via the [`/metric` POST API](api-documentation.md#metric). \
+Within these two types of metrics, metrics can be categorical or continuous. Continuous metrics are numerical and can take on any number value. Categorical metrics have discrete, separate groups and the groups must be defined in the environment variable. Metrics can also be defined using the add-metrics editor found under "Profile" in the UI, or programmatically via the admin `POST /api/metric/save` endpoint (requires admin authorization; this is not a client SDK endpoint). \
 \
 **UI:**
 
@@ -143,18 +143,16 @@ export enum REPEATED_MEASURE {
 \
 **Logging Metrics**
 
-You can find the specifications for the [`/log`](api-documentation.md#log) POST API in the Client SDK section. One important note is that UpGrade tries to be _smart_ about its data collection. Your application can continually pipe over log message after log message. UpGrade will only pick out the important pieces of information. "Important" information is metric values defined in METRICS that are attached to an experiment. Before the metrics are attached, UpGrade will toss all data.
+You can find the specification for the `/v6/log` POST endpoint on the [API](api-documentation.md) page. One important note is that UpGrade tries to be _smart_ about its data collection. Your application can continually pipe over log message after log message. UpGrade will only pick out the important pieces of information. "Important" information is metric values defined in METRICS that are attached to an experiment. Before the metrics are attached, UpGrade will toss all data.
 
 <figure><img src="../../.gitbook/assets/Screen Shot 2023-03-23 at 3.35.01 PM.png" alt=""><figcaption><p>Metrics attached to an experiment</p></figcaption></figure>
 
-For example, if an application user does some activity in your application and sends a log message to UpGrade before any metrics are attached to an experiment, the `/log` request returns an empty array. Now create the experiment above that's monitoring the total time in seconds, completion status, Quiz 2 score, and Poll 1 rank. Set the experiment to enrolling. Send a /log request with the following body:
+For example, if an application user does some activity in your application and sends a log message to UpGrade before any metrics are attached to an experiment, the `/log` request returns an empty array. Now create the experiment above that's monitoring the total time in seconds, completion status, Quiz 2 score, and Poll 1 rank. Start the experiment. Send a `/v6/log` request (with the user's ID in the `User-Id` header) with the following body:
 
-````
+```json
 {
-    "userId": "user",
     "value": [
         {
-            "userId": "user",
             "timestamp": "2022-12-20T15:19:01.977Z",
             "metrics": {
                 "attributes": {
@@ -173,22 +171,21 @@ For example, if an application user does some activity in your application and s
                             "passStatus": "FAIL"
                         }
                     },
-                        {
-                            "groupClass": "polls",
-                            "groupKey": "poll1",
-                            "groupUniquifier": "2022-12-20T15:19:01.977Z",
-                            "attributes": {
-                                "timeSeconds": 20,
-                                "rank": "NEUTRAL"
-                            }
+                    {
+                        "groupClass": "polls",
+                        "groupKey": "poll1",
+                        "groupUniquifier": "2022-12-20T15:19:01.977Z",
+                        "attributes": {
+                            "timeSeconds": 20,
+                            "rank": "NEUTRAL"
                         }
-                    ]
-                }
+                    }
+                ]
             }
-        ]
-    }
+        }
+    ]
+}
 ```
-````
 
 {% hint style="info" %}
 UpGrade will still capture metrics attached to an inactive experiment, but won't calculate with them until a user is assigned a condition and has marked the experiment point. See ClientSDK for more information on assign and mark.
@@ -196,70 +193,55 @@ UpGrade will still capture metrics attached to an inactive experiment, but won't
 
 The request responds as below, noting that the only metrics that have been saved are the ones attached to the experiment. The `uncapturedMetric` is discarded, as is Quiz 2's time and pass status as well as Poll 1's time.
 
-```
+```json
 [
-    [
-        {
-            "createdAt": "2023-03-24T15:18:04.608Z",
-            "updatedAt": "2023-03-24T15:19:20.541Z",
-            "versionNumber": 3,
-            "id": 3,
-            "uniquifier": "1",
-            "timeStamp": "2022-12-20T15:19:01.977Z",
-            "data": {
-                "completedAll": "INCOMPLETE",
-                "totalTimeSeconds": 20
-            },
-            "userId": "user"
-        }
-    ],
-    [
-        {
-            "createdAt": "2023-03-24T15:18:04.608Z",
-            "updatedAt": "2023-03-24T15:19:20.542Z",
-            "versionNumber": 3,
-            "id": 4,
-            "uniquifier": "2022-12-20T15:19:01.977Z",
-            "timeStamp": "2022-12-20T15:19:01.977Z",
-            "data": {
-                "quizzes": {
-                    "quiz2": {
-                        "score": 100
-                    }
+    {
+        "id": 3,
+        "uniquifier": "1",
+        "timeStamp": "2022-12-20T15:19:01.977Z",
+        "data": {
+            "completedAll": "INCOMPLETE",
+            "totalTimeSeconds": 20
+        },
+        "userId": "user"
+    },
+    {
+        "id": 4,
+        "uniquifier": "2022-12-20T15:19:01.977Z",
+        "timeStamp": "2022-12-20T15:19:01.977Z",
+        "data": {
+            "quizzes": {
+                "quiz2": {
+                    "score": 50
                 }
-            },
-            "userId": "user"
-        }
-    ],
-    [
-        {
-            "createdAt": "2023-03-24T15:18:04.608Z",
-            "updatedAt": "2023-03-24T15:19:20.542Z",
-            "versionNumber": 3,
-            "id": 5,
-            "uniquifier": "2022-12-20T15:19:01.977Z",
-            "timeStamp": "2022-12-20T15:19:01.977Z",
-            "data": {
-                "polls": {
-                    "poll1": {
-                        "rank": "NEUTRAL"
-                    }
+            }
+        },
+        "userId": "user"
+    },
+    {
+        "id": 5,
+        "uniquifier": "2022-12-20T15:19:01.977Z",
+        "timeStamp": "2022-12-20T15:19:01.977Z",
+        "data": {
+            "polls": {
+                "poll1": {
+                    "rank": "NEUTRAL"
                 }
-            },
-            "userId": "user"
-        }
-    ]
+            }
+        },
+        "userId": "user"
+    }
 ]
 ```
 
+The response is a single flat array of the saved log records (with `createdAt`, `updatedAt` and `versionNumber` removed). This example shows records that already existed and were updated; a newly created record may carry its related `user` and `metrics` objects instead of a `userId` field.
+
 When sending repeated/grouped metrics, send both records with different uniquifiers:
 
-````
+```json
 {
-    "userId": "user2",
     "value": [
         {
-            "userId": "user2",
             "timestamp": "2022-12-20T15:19:01.977Z",
             "metrics": {
                 "attributes": {
@@ -288,21 +270,20 @@ When sending repeated/grouped metrics, send both records with different uniquifi
                             "passStatus": "PASS"
                         }
                     },
-                        {
-                            "groupClass": "polls",
-                            "groupKey": "poll1",
-                            "groupUniquifier": "2022-12-20T15:19:01.977Z",
-                            "attributes": {
-                                "timeSeconds": 20,
-                                "rank": "HAPPY"
-                            }
+                    {
+                        "groupClass": "polls",
+                        "groupKey": "poll1",
+                        "groupUniquifier": "2022-12-20T15:19:01.977Z",
+                        "attributes": {
+                            "timeSeconds": 20,
+                            "rank": "HAPPY"
                         }
-                    ]
-                }
+                    }
+                ]
             }
-        ]
-    }
+        }
+    ]
+}
 ```
-````
 
 <figure><img src="../../.gitbook/assets/Screen Shot 2023-03-24 at 11.56.34 AM.png" alt=""><figcaption><p>Metrics in UpGrade</p></figcaption></figure>

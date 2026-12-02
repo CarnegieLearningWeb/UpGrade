@@ -17,7 +17,7 @@ npm start db.seed                 # seed database
 npm start db.drop                 # drop database
 
 # Migrations (these use npm run, not npm start)
-npm run migration:generate -- -n MigrationName
+npm run migration:generate --name=MigrationName   # script reads $npm_config_name
 npm run migration:run
 npm run migration:revert
 ```
@@ -53,7 +53,7 @@ Services are injected via `@Inject()` from `typedi`.
 Any change to an `@Entity` model **requires a new TypeORM migration**. Never set `TYPEORM_SYNCHRONIZE=true` in production.
 
 ```bash
-npm run migration:generate -- -n DescriptiveMigrationName
+npm run migration:generate --name=DescriptiveMigrationName
 npm run migration:run
 ```
 

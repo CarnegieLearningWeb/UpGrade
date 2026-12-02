@@ -11,28 +11,19 @@ description: >-
 
 ### **1. Install Node.js (via nvm)**
 
-UpGrade currently uses **Node v22.14.0** for both development and build compatibility.
+UpGrade pins its Node version in the repository's `.nvmrc` file (currently **Node v26.10.0**). Install nvm by following the [nvm README](https://github.com/nvm-sh/nvm#installing-and-updating), then from the root of your UpGrade clone (step 4):
 
 ```bash
-# Install nvm (Node Version Manager)
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
+# Install and switch to the Node version in .nvmrc
+nvm install
+nvm use
 
-# Load nvm into the current shell
-source ~/.zshrc     # or ~/.bashrc depending on your shell
-
-# Install Node v22.14.0
-nvm install 22.14.0
-
-# Use that version
-nvm use 22.14.0
-
-# Install yarn
-
+# Install yarn (classic)
 npm install --global yarn
 
 # Verify
-node -v     # v22.14.0
-yarn node -v
+node -v     # v26.10.0
+yarn -v
 ```
 
 ***
@@ -45,7 +36,8 @@ We recommend **Postgres.app** on macOS because it is the simplest and most relia
 2. Move it to your `Applications` folder
 3. Open the app
 4. Click **Initialize**
-5. Open **Server Settings** → rename the server to **dev**
+
+The default server listens on `localhost:5432` with user `postgres` and database `postgres`, which matches the defaults in `packages/backend/.env.example`.
 
 ***
 
@@ -70,47 +62,55 @@ cd UpGrade
 yarn
 ```
 
-This installs all backend, types, and frontend dependencies in the correct order.
+This installs the dependencies for every workspace package (`packages/backend`, `packages/frontend`, and `packages/types`). The client libraries under `clientlibs/` are not workspaces; use `yarn install:all` if you also need `clientlibs/js`.
 
 ***
 
 ### **5. Backend Environment Setup**
 
-Go to the Upgrade backend package:
+From the repository root:
 
 ```bash
-cd packages/backend/
-cp .env.example .env
+cp packages/backend/.env.example packages/backend/.env
 ```
 
-Edit `.env` and update:
+Edit `packages/backend/.env` and update:
 
 ```env
 TYPEORM_SYNCHRONIZE=false
-GOOGLE_CLIENT_ID=your_google_client_id
-ADMIN_USERS=you@yourcompany:admin
+ADMIN_USERS=you@yourcompany.com:admin
 ```
+
+With `TYPEORM_SYNCHRONIZE=false`, the backend runs any pending database migrations when it starts.
+
+{% hint style="info" %}
+Google sign-in is optional for local development. With `GOOGLE_AUTH_TOKEN_REQUIRED=false` (the default in `.env.example`), the backend creates a "Dev User" admin account and the UI signs you in as that user without a Google login. To use Google sign-in instead, set `GOOGLE_AUTH_TOKEN_REQUIRED=true` and `GOOGLE_CLIENT_ID`, and follow [Setting up Google-Auth](reference/setting-up-google-auth.md).
+{% endhint %}
 
 ***
 
 ### **6. Frontend Environment Setup**
 
+From the repository root:
+
 ```bash
-cd packages/frontend/projects/upgrade/src/environments
-cp environment.local.example.ts environment.local.ts
+cp packages/frontend/projects/upgrade/src/environments/environment.local.example.ts \
+   packages/frontend/projects/upgrade/src/environments/environment.local.ts
 ```
 
-Edit:
+If you use Google sign-in, edit `environment.local.ts` and set:
 
 ```ts
 googleClientId: 'your_google_client_id',
 ```
 
-This must match the backend’s Google client ID.
+This must match the backend's `GOOGLE_CLIENT_ID`. You can leave the placeholder value if Google sign-in is disabled.
 
 ***
 
 ### **7. Start the Backend**
+
+From the repository root, in its own terminal:
 
 ```bash
 yarn backend dev
@@ -126,6 +126,8 @@ http://localhost:3030
 
 ### **8. Start the Frontend**
 
+From the repository root, in a second terminal:
+
 ```bash
 yarn frontend start
 ```
@@ -135,6 +137,10 @@ Default frontend dev server runs on:
 ```
 http://localhost:4200
 ```
+
+{% hint style="info" %}
+Alternatively, `yarn launch` from the repository root builds `packages/types` and starts the backend and frontend together in one terminal.
+{% endhint %}
 
 ***
 

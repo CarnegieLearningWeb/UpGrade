@@ -10,5 +10,9 @@ A simple experiment tests the effect of one independent variable on the dependen
 
 ### **Factorial Experiment**
 
-Factorial experiments test two or morere independent variables simultaneously, crossing all levels to explore individual effects as well as their interactions. UpGrade currently supports 2x2 factorial designs.&#x20;
+Factorial experiments test two or more independent variables simultaneously, crossing all levels to explore individual effects as well as their interactions.&#x20;
+
+{% hint style="info" %}
+Factorial experiments are not yet available in the UpGrade UI. The option is shown in the experiment form as "(Coming soon)" but can't be selected.
+{% endhint %}
 

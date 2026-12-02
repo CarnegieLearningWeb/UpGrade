@@ -8,11 +8,11 @@
 
 `info: [api:services/ErrorService] Inserting an error =>`
 
-`{"name":"Error","message":"Provided token is invalid","endPoint":"/api/assign","type":"Invalid token"}`
+`{"name":"Error","message":"Provided token is invalid","endPoint":"/api/v6/assign","type":"Invalid token"}`
 
 ## Solution
 
-Disable the Authorization toggle from UI to disable auth on client-side SDK
+The client API is checking for a signed client token (see [API Authorization](../reference/api-authorization.md)). Either send a valid token from your client, or turn off the **Authorization** toggle on the UpGrade profile page to stop the backend checking client API tokens.
 
 ![](../../.gitbook/assets/UpGrade.png)
 
