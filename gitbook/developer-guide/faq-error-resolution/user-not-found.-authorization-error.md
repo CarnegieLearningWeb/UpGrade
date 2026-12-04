@@ -6,6 +6,7 @@
 
 ## **Solution**
 
-Change `.env` file in backend code:
+The email address you signed in with has no user record in UpGrade. Either:
 
-&#x20;`AUTH_CHECK`=true to `AUTH_CHECK`=false  (this will disable server-side auth)
+* add your email to `ADMIN_USERS` in the backend `.env` (for example `ADMIN_USERS=you@yourcompany.com:admin`) and restart the backend, which creates or updates the listed users at startup, or
+* for local development only, set `GOOGLE_AUTH_TOKEN_REQUIRED=false` in the backend `.env` and restart. The UI then signs you in as a "Dev User" admin account without Google.

@@ -26,14 +26,10 @@ export const environment: Environment = {
   baseHrefPrefix: '',
   // configure hash routing if needed by server routing
   useHashRouting: false,
-  // this is important! see the google client id page, must match the id in backend env
+  // only used when the backend sets GOOGLE_AUTH_TOKEN_REQUIRED=true; must match GOOGLE_CLIENT_ID in backend env
   googleClientId: 'replace-me-with-same-google-client-id-as-backend-env',
   // can be used to restrict domains of users logging in on client
   domainName: '',
-  // allow within-subjects feature
-  withinSubjectExperimentSupportToggle: false,
-  // allow error logs feature
-  errorLogsToggle: false,
   // show metrics graphs in data page
   metricAnalyticsExperimentDisplayToggle: true,
 };
@@ -48,10 +44,8 @@ export const environment: Environment = {
 | **test**                                     | Quiets debug messages. Leave as is                                                      | boolean |
 | **baseHrefPrefix**                           | Base href, if needed by server routing                                                  | string  |
 | **useHashRouting**                           | Use hash-based routing, if needed by server routing                                     | boolean |
-| **googleClientId**                           | Google client ID. Must match `GOOGLE_CLIENT_ID` in the backend environment              | string  |
+| **googleClientId**                           | Google client ID. Must match `GOOGLE_CLIENT_ID` in the backend environment. Only used when Google sign-in is enabled | string  |
 | **domainName**                               | Restrict login to a single email domain. Blank allows all domains                        | string  |
-| **withinSubjectExperimentSupportToggle**     | Show the within-subjects experiment feature                                             | boolean |
-| **errorLogsToggle**                          | Show the error logs feature                                                             | boolean |
 | **metricAnalyticsExperimentDisplayToggle**   | Show metrics graphs on the data page                                                    | boolean |
 
 {% hint style="info" %}

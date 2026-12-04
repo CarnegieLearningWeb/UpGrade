@@ -4,22 +4,32 @@ description: Technical overview of setting up JWT-based auth for UpGrade endpoin
 
 # API Authorization
 
-Optionally, your application can secure endpoint communication by turning on API token-based authentication. This will require requests to pass a signed JWT token that has been encrypted with the application environment's `CLIENT_API_SECRET` and `CLIENT_API_KEY` (or a verified Google Auth credential has been obtained by [GIS ](https://developers.google.com/identity/gsi/web/guides/overview)via the UpGrade UI's [Google Auth login process](https://developers.google.com/identity/gsi/web/guides/overview) via valid Google-email-based login token exchange). \
-\
-The UpGrade API has two kinds of endpoint authorization flows that are available:\
-\
-1\. [Client SDK endpoint API token auth](api-authorization.md#client-sdk-endpoint-authorization) for system-to-system communication, typically via the publicly available client library packages for TypeScript and Java\
-\
-2\. [Google-Credential user-admin authenticated endpoints](api-authorization.md#google-credential-user-admin-authenticated-endpoints) for working with the UI or via direct API calls for all other endpoints.<br>
+The UpGrade API has two kinds of endpoint authorization:
 
-## **CLIENT-SDK endpoint authorization**
+1. [Client SDK endpoint authorization](api-authorization.md#client-sdk-endpoint-authorization): system-to-system communication on the `/api/v6/*` client endpoints, typically through the TypeScript/JS or Java client libraries. Requests carry a JWT signed with the environment's `CLIENT_API_SECRET`.
+2. [Google-credential admin authorization](api-authorization.md#google-credential-admin-authorization): all other (UI/admin) endpoints. Requests carry a Google credential obtained through the UpGrade UI's [Google Identity Services](https://developers.google.com/identity/gsi/web/guides/overview) login, or a Google service-account access token.
 
-\
-Client applications will communicate user interactions to UpGrade via the Client SDK endpoints (such as `init`, `assign` and `mark`), typically using a client library package that can help streamline these actions.
+## Client SDK endpoint authorization
 
-### **Generating a valid token**
+Client applications report user interactions to UpGrade through the client SDK endpoints (such as `init`, `assign` and `mark`), usually via a client library.
 
-To create a signed token to secure communication from the client system -> UpGrade API, the client will need to have knowledge of the UpGrade API `CLIENT_API_SECRET` and `CLIENT_API_TOKEN` values for that environment. With those details obtained, a valid token can be created and tested via a jwt-signing package such as in the following javascript snippet:
+### Request headers
+
+Every `/api/v6/*` request goes through the same middleware, which reads these headers:
+
+| Header           | Required                       | Purpose                                                                                                                                                                                                                     |
+| ---------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `User-Id`        | Yes                            | The experiment user making the call. Missing → `400` (`Missing `User-Id` header`). Unknown user → `404`, except on `/v6/init` (which creates the user) and on `/v6/featureflag` in ephemeral mode (`includeStoredUserGroups: false`). |
+| `Authorization`  | Only when client auth is on    | `Bearer <signed JWT>`. The `Bearer ` prefix is optional; the server strips it if present.                                                                                                                                   |
+| `Session-Id`     | No                             | Client session id, attached to server logs.                                                                                                                                                                                 |
+| `Client-Context` | No                             | The app context the client was created with, attached to logs and monitoring.                                                                                                                                               |
+| `Client-Version` | No                             | Client library version, attached to logs and monitoring.                                                                                                                                                                    |
+
+The TypeScript/JS client library sends all of these automatically.
+
+### Generating a valid token
+
+To sign a token, the client needs the environment's `CLIENT_API_SECRET` and `CLIENT_API_KEY` values. The token must be signed with `CLIENT_API_SECRET` (for example HS256, the `jsonwebtoken` default), and its payload (ignoring `iat`/`exp`) must be exactly `{ "APIKey": <CLIENT_API_KEY> }`. For example:
 
 ```javascript
 import jwt from 'jsonwebtoken';
@@ -40,11 +50,11 @@ const main = async () => {
 
   try {
     const response = await upgradeClient.init();
-    console.log('--> Payload <--')
+    console.log('--> Payload <--');
     console.log(payload);
-    console.log('--> Signed Token <--')
+    console.log('--> Signed Token <--');
     console.log(token);
-    console.log('--> UpGrade response <--')>
+    console.log('--> UpGrade response <--');
     console.log(response);
   } catch (error) {
     console.log(error);
@@ -54,96 +64,93 @@ const main = async () => {
 main();
 ```
 
-### **Passing the token to UpGrade:**
+### Passing the token to UpGrade
 
-Using direct API call or cURL: Send in header as an API Token Authorization with `Authorization` as key and the token as value:
+With a direct API call or cURL, send the token in the `Authorization` header:
 
-```powershell
---header 'Authorization: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJBUElLZXkiOiJrZXkiLCJpYXQiOjE3MDg0NTE5Nzl9.yMdjPsmn1GC87_e-LBECVX-nQw5ELzdUdwAm_y_K4Gg'
+```bash
+--header 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJBUElLZXkiOiJrZXkiLCJpYXQiOjE3MDg0NTE5Nzl9.yMdjPsmn1GC87_e-LBECVX-nQw5ELzdUdwAm_y_K4Gg'
 ```
 
-Using TypeScript or Java client library: Pass the signed token in the constructor
+With the TypeScript or Java client library, pass the signed token to the constructor:
 
-<pre class="language-typescript"><code class="lang-typescript"><strong>// TypeScript and JavaScript
-</strong><strong>const upgradeClient = new UpgradeClient(userId, host, context, { token });
-</strong></code></pre>
+```typescript
+// TypeScript and JavaScript
+const upgradeClient = new UpgradeClient(userId, host, context, { token });
+```
 
-<pre class="language-java"><code class="lang-java"><strong>// Java signatures require `authToken`. This can be any blank string when auth is off.
-</strong>public ExperimentClient(String userId, String authToken, String sessionId, String baseUrl, Map&#x3C;String, Object> properties)
-<strong>public ExperimentClient(String userId, String authToken, String baseUrl, Map&#x3C;String, Object> properties)
-</strong></code></pre>
+```java
+// Java. `authToken` is required; it can be an empty string when auth is off.
+public ExperimentClient(String userId, String context, String authToken, String sessionId, String baseUrl, Map<String, Object> properties)
+public ExperimentClient(String userId, String context, String authToken, String baseUrl, Map<String, Object> properties)
+```
 
-### &#x20;**Enabling / Disabling CLIENT SDK endpoint authentication:**
+### Enabling / disabling client SDK authentication
 
-Once your client calls are equipping requests with valid tokens, you can enable auth in UpGrade. Client-SDK authorization for environment is toggled via a setting in the upgrade database `settings` table&#x20;
+Once your client calls send valid tokens, you can turn on client auth. It is controlled by the `toCheckAuth` setting stored in the `setting` database table, not by an environment variable.
 
 {% hint style="info" %}
-NOTE: This is not the same as the `AUTH_CHECK`env var, which is for toggling admin/UI endpoints (see below)! There is no env var currently for setting this boolean flag. This may change in the future.&#x20;
+This is not the same as the `GOOGLE_AUTH_TOKEN_REQUIRED` env var, which controls the admin/UI endpoints (see [below](api-authorization.md#google-credential-admin-authorization)).
 {% endhint %}
 
-1\. Via admin user toggle in an environment.
+1. Use the admin toggle in the UpGrade UI.
 
 {% hint style="warning" %}
-NOTE: This may not be a safe approach for use in a multi-tenent environment as this is a global setting for all users. This feature may be removed for these reasons in the future.
+This may not be safe in a multi-tenant environment, because it is a global setting for all users. This feature may be removed for that reason in the future.
 {% endhint %}
 
-\
-![](<../../.gitbook/assets/image (26).png>)\
-2\. Send in a POST request to `/settings`
+![](<../../.gitbook/assets/image (26).png>)
 
-```
-{
-  "toCheckAuth": false
-}
-```
-
-3. Directly modify the `toCheckAuth` boolean in the `settings` table.
-
-### &#x20;Verify
-
-To test if your application is set up correctly, enable auth using one of the above methods in your environment. [Using the above TypeScript snippet as an example](api-authorization.md#generating-a-valid-token), try sending in a valid request to the `init` endpoint (no need to have any experiments running). If success, you should see your data. If fail, you should see a 401 error:<br>
+2. Send an authenticated admin request to `POST /api/setting` (it also accepts an optional `toFilterMetric` boolean):
 
 ```json
-// This means no auth header was recognized
 {
-    "type": "Token is not present in request",
-    "httpCode": "401"
+  "toCheckAuth": true
 }
-
-// This error indicates the auth header was recognized but the token was invalid
-{
-    "name": "JsonWebTokenError",
-    "message": "invalid signature",
-    "type": "Invalid token",
-    "httpCode": "401"
-}
-
 ```
 
+3. Directly modify the `toCheckAuth` boolean in the `setting` table.
 
+### Verify
 
-## Google-Credential-based system-admin / UI authenticated endpoints
+To check your setup, turn client auth on with one of the methods above. [Using the TypeScript snippet above](api-authorization.md#generating-a-valid-token), send a request to the `init` endpoint (no experiments need to be running). On success you get your user data back. On failure you get a `401` error. The response body has the shape `{ name, message, endPoint, errorCode, type, request }`:
 
-All other endpoints are secured using Google-Credential based token-exchange in order to use UpGrade's UI and use other admin-level endpoints.<br>
+```json
+// No Authorization header was sent
+{
+  "name": "Error",
+  "message": "Token is not present in request header from client",
+  "endPoint": "/api/v6/init",
+  "errorCode": 401,
+  "type": "Token is not present in request"
+}
 
-### Generating valid Google-Auth user-credential tokens
+// The header was sent but the token is invalid (wrong secret, expired, or wrong payload)
+{
+  "name": "JsonWebTokenError",
+  "message": "invalid signature",
+  "endPoint": "/api/v6/init",
+  "errorCode": 401,
+  "type": "Invalid token"
+}
+```
 
-Setting up Google Auth for your UpGrade instance is a separate discussion. \
-\
-In summary, the Google Auth servers will have our same `CLIENT_API_SECRET` and `CLIENT_API_KEY` as above. When a valid gmail user that is known to UpGrade logs in using your UpGrade instance's `GOOGLE_CLIENT_ID`, a JWT credential will automatically be passed to all UpGrade requests from the UI.\
-\
-Once obtained, this token can also be used by a developer for direct API access as a Bearer token.&#x20;
+## Google-credential admin authorization
 
-### Enabling Admin-User auth
+All other endpoints (the UI and admin APIs) are authorized with Google credentials.
 
-When your application is correctly receiving user-credential tokens from the GSI process in the UI, you can secure your endpoints by setting `AUTH_CHECK` env var to true. When true, only users who are present in `ADMIN_USER` in the env will be able to obtain a valid token from Google. All others will receive a 401 error.\
-\
-\
-\
-\
-\
-\
-\
-\
-\
-<br>
+### How admin tokens are validated
+
+These tokens have nothing to do with `CLIENT_API_SECRET`/`CLIENT_API_KEY`. When a user signs in to the UpGrade UI with Google (using your instance's `GOOGLE_CLIENT_ID`), the UI sends the resulting Google ID token as `Authorization: Bearer <token>` on every request. The backend:
+
+1. Verifies the token as a Google ID token whose audience is one of `GOOGLE_CLIENT_ID`, or, failing that, as a Google access token issued to one of `GOOGLE_SERVICE_ACCOUNT_ID`.
+2. If `DOMAIN_NAME` is set, rejects users whose Google hosted domain doesn't match.
+3. Looks up the user by email in UpGrade's `user` table. Users who sign in through the UI for the first time are created with the default (reader) role; an admin can change roles later. Users listed in `ADMIN_USERS` are created as admins at backend startup.
+
+A developer can also use this token directly as a Bearer token for admin API calls.
+
+### Enabling admin auth
+
+Set `GOOGLE_AUTH_TOKEN_REQUIRED=true` once Google sign-in works for your instance. Requests to admin endpoints without a valid Google credential then get a `401` error.
+
+When `GOOGLE_AUTH_TOKEN_REQUIRED=false` (the default in `.env.example`), the UI skips Google sign-in and logs you in as a seeded development admin user, and admin requests without a valid token are attributed to the system user. Use this only for local development.

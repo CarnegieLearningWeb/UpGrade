@@ -60,6 +60,7 @@ projectBuilderV5 (
                 BASE_HREF_PREFIX: '@ssm(/frontend-configuration/upgrade/${environment}/BASE_HREF_PREFIX)',
                 GOOGLE_CLIENT_ID: '@ssm(/frontend-configuration/upgrade/${environment}/GOOGLE_CLIENT_ID)',
                 GOOGLE_SERVICE_ACCOUNT_ID: '@ssm(/frontend-configuration/upgrade/${environment}/GOOGLE_SERVICE_ACCOUNT_ID)',
+                npm_config_tag: 'latest',
             ],
             automatedBranchBuilds: [
                 "dev",

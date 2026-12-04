@@ -6,11 +6,11 @@ The "app context" of an experiment is really the application within which that e
 
 ### Archived
 
-Experiment status that indicates a fully completed or closed experiment. Archived experiments cannot be modified or reactivated.
+Experiment status for a Completed experiment that has been archived. Archived experiments are hidden from the experiment list (search for the Archived status to find them) and cannot be modified or reactivated. See [Experiment States and Pause Behavior](creating-an-experiment/schedule-and-post-rule.md).
 
-### Cancelled
+### Completed
 
-Experiment status that is used to immediately terminate an enrolling experiment. Cancelled experiments cannot be edited or reactivated.
+Experiment status for an experiment that has been stopped. Completed is a terminal state: no participants receive experiment conditions, and the experiment cannot be restarted or edited, although its data and design can still be exported.
 
 ### Condition
 
@@ -18,11 +18,10 @@ Experiment conditions represent the different experiences randomly provided to u
 
 ### Consistency Rule
 
-Experiment setting for handling assignment when a user encounters an experiment point prior to the enrollment schedule.
+Experiment setting that controls the coherence of participants' experiences, for example when a user reaches an experiment's decision point before the experiment is running. Within-subjects experiments don't have a consistency rule; they use a **Condition Order** instead (see [Unit of Assignment](creating-an-experiment/unit-of-assignment.md)).
 
-* **Individual consistency** prioritizes that the user be assigned the same experimental condition(s) regardless of whether they complete a unit multiple times, switch groups, etc. Example: if a user reaches the default condition prior to the enrollment schedule, that user will receive the default condition but other users in the group may receive a different condition.
-* **Group consistency** prioritizes that the group be assigned the same experimental condition(s). Example: if one user reaches the default condition prior to the enrollment schedule, all other users in the group will be automatically assigned the default condition.
-* **Experiment consistency** (may be deprecated in later releases of UpGrade) prioritizes experimental assignment regardless of when user(s) reach an experiment point in the workspace flow. Specifically it does not force a default condition on users who reach an experiment point prior to the enrollment schedule.
+* **Individual consistency**: individual students have a consistent experience. A user is assigned the same experimental condition regardless of whether they complete a unit multiple times, switch groups, etc. Example: if a user reaches the decision point before the experiment is running, that user will keep receiving the default condition, but other users in the group may receive a different condition.
+* **Group consistency**: all students in a group have a common experience. Example: if one user reaches the decision point before the experiment is running, all other users in the group will also receive the default condition. Only available when the unit of assignment is Group.
 
 ### Decision Point
 
@@ -45,18 +44,6 @@ If one experiment has multiple decision points, they become coordinated decision
 
 The experiment default is the software behavior or feature that is used for users who are not participating in the experiment. Non-participation might be due to a request to be excluded, encountering the experiment point before or after the experiment is active, etc. All experiments have a default. In many cases, the default experience may be identical to one of the experiment conditions, but it is also possible to define an experiment such that the default experience is not the same as any of the experimental conditions.
 
-### Enrolling
-
-Experiment status that indicates an experiment is scheduled and active, i.e. currently enrolling users.
-
-### Enrollment Complete
-
-Experiment status that indicates an experiment has enrolled enough participants for the design to be complete. To enforce consistency, participants may continue to experience the software behavior defined by their experimental condition. When experiments are in an Enrollment Complete state, the experimenter can restart Enrollment if desired.
-
-### Ending Criteria
-
-Specifications on how UpGrade should automatically change status to Enrollment Complete. Criteria can be be date/time, number of users, or user/group combination.
-
 ### Exclude If Reached
 
 An option for each decision point, false by default. If true, excludes any users from the experiment if they reached the decision point during the period prior to the experiment creation, or when the experiment has been defined but is in an inactive state. Note that for this parameter to work, the `markExperimentPoint` code needs to exist at the decision point in the client application. One possible use case for this parameter could be if the experimenter expects the users to reach the decision point multiple times in their experience with the client app, and only wants users who never reached the decision point prior to experiment launch to be randomly assigned a condition.
@@ -75,6 +62,10 @@ Excluded user semantics
 
 A test in which students are randomly assigned to one of two or more conditions, each of which defines a particular software behavior or feature. Other terms we use to describe experiments: trial, A/B test, variant, fair comparison.
 
+### Feature Flag
+
+A switch, identified by a key, that enables a feature for the users and groups on its include lists, without random assignment. See [Creating a Feature Flag](creating-a-feature-flag.md).
+
 ### GetAllExperimentConditions
 
 API call that retrieves all available experiments and corresponding conditions
@@ -82,6 +73,10 @@ API call that retrieves all available experiments and corresponding conditions
 ### Group
 
 Unit of assignment setting. Typically refers to class, school, or district. Custom groups can be defined according to UpGrade developers' needs.
+
+### Inactive
+
+Experiment status for an experiment that is still being set up or has not been started yet. A new or duplicated experiment starts as Inactive.
 
 ### Metrics
 
@@ -95,20 +90,29 @@ Repeatable metrics have the characteristic that they represent data about a subs
 
 A "payload" is the actual string value that will be delivered to a decision point when /assign is called when a user is enrolled and assigned a condition. By default, this will be the name of the condition, such that if assigned the "control" condition, a user will receive the string "control" as the payload. But this can be updated to be a different value, such that users assigned to the "control" condition could receive a different string value to direct the application what to do, such as the name of a feature, a url, or even a JSON object.
 
-### Post-Experiment Rule
+### Pause Behavior
 
-Experiment setting for system behavior after an experiment has reached enrollment criteria (Enrollment Complete). The Post-Experiment Rule determines how UpGrade responds to users reaching the previously-defined experiment point.
+Experiment setting, chosen when pausing an experiment, that determines which condition already-enrolled participants receive while the experiment is Paused. See [Experiment States and Pause Behavior](creating-an-experiment/schedule-and-post-rule.md).
 
-* **Revert:** Users who reach an experiment decision point after EnrollmentComplete will be assigned the default behavior.
-* **Continue**: Users who reach an experiment decision point after EnrollmentComplete will Continue to experience their assigned experimental condition. If we enforce Group Consistency, participants who reach the experiment decision point for the first time when the Enrollment is Complete will be assigned the condition of their group.
+* **Keep Conditions**: participants keep receiving their assigned condition.
+* **No Condition**: participants receive no condition, i.e. the default experience.
+* **Assign**: all participants receive one specified condition.
 
-### Preview
+### Paused
 
-Status that indicates the experiment is in a preview or demo state. In this state, the experimenter can simulate the experience of "dummy" users who have been manually assigned to a condition, and review the software behavior associated with that condition.
+Experiment status for a running experiment that has been temporarily stopped. No new participants are enrolled; existing participants receive conditions according to the **Pause Behavior**. A paused experiment can be resumed (back to Running) or stopped (Completed).
+
+### Prior
+
+For a [Thompson Sampling](creating-an-adaptive-experiment/thompson-sampling-configurable.md) experiment, the prior success and failure counts each condition starts with before any rewards are received.
 
 ### Repeated Measures
 
 If a metric is repeatable, then it might provide multiple values that represent the same value for a single user. For example, in MATHia, a user might complete a workspace multiple times and so have multiple values for a metric called "timeToCompleteWorkspace." The repeated measures treatment tells UpGrade how to use these multiple values. An experimenter might only care about the time for the first completion of the workspace or the last completion of the workspace - or an experimenter can choose to take the mean or median of the times.
+
+### Reward
+
+For a [Thompson Sampling](creating-an-adaptive-experiment/thompson-sampling-configurable.md) experiment, a binary outcome (`SUCCESS` or `FAILURE`) reported for a user through the `/v6/reward` endpoint. Rewards update the assigned condition's posterior distribution, which shifts future assignment probabilities.
 
 ### Roles
 
@@ -117,6 +121,18 @@ Admin: Can create, edit, and launch experiments, feature-flags, and segments. Ca
 Creator: Can create, edit, and launch experiments, feature-flags, and segments.\
 User Manager: Can create and edit segments and preview users only, can view experiments and feature flags.\
 Reader (default): Read-only access; can view but cannot make any changes.
+
+### Running
+
+Experiment status for an experiment that has been started and is currently enrolling eligible participants. Decision points and conditions cannot be edited while running.
+
+### Segment
+
+A reusable, named collection of user IDs, group IDs and other segments, used in the include and exclude lists of experiments and feature flags. See [Working with Segments](working-with-segments.md).
+
+### Thompson Sampling
+
+An adaptive assignment algorithm that shifts condition assignment probabilities toward the conditions receiving more successful rewards. See [Thompson Sampling (Configurable)](creating-an-adaptive-experiment/thompson-sampling-configurable.md).
 
 ### Unit of Assignment
 
@@ -128,5 +144,6 @@ Defines to whom experiments are assigned. UpGrade defines possible units of assi
   * School
   * Teacher
   * District
+* **Within-subjects:** each time a participant reaches a decision point, they can receive a different condition, in the order set by the experiment's **Condition Order**.
 
 <br>
