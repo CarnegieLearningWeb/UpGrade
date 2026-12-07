@@ -68,7 +68,7 @@ The `/api/v6` client API contract is `ExperimentClientController.v6.ts` and its 
 
 ## Package Versions
 
-All packages are versioned together (currently v6.8.0). Keep versions in sync when bumping.
+All packages are versioned together (currently v6.9.0). Keep versions in sync when bumping.
 
 ---
 
