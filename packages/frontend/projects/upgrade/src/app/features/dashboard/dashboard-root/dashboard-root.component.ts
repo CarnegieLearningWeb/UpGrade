@@ -40,6 +40,11 @@ export class DashboardRootComponent implements OnInit {
       text: 'global.logs.title',
       iconType: 'list',
     },
+    {
+      path: ['/docs'],
+      text: 'global.documentation.title',
+      iconType: 'menu_book',
+    },
   ];
 
   constructor(private authService: AuthService, private versionService: VersionService) {}

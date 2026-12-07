@@ -3,6 +3,9 @@
  * used throughout the UpGrade application.
  */
 
+/** Root of the UpGrade documentation site, embedded on the Documentation page. */
+export const DOCUMENTATION_URL = 'https://upgrade-platform.gitbook.io/upgrade-documentation';
+
 export interface LearnMoreLink {
   url: string;
   description: string;
