@@ -60,9 +60,13 @@ export class DocumentationRootPageComponent implements OnInit {
   ) {}
 
   async ngOnInit() {
-    const version = await this.versionService.getVersion();
-    const majorMinor = version.split('.').slice(0, 2).join('.');
-    this.documentationUrl = `${DOCUMENTATION_URL}/${majorMinor}`;
+    try {
+      const version = await this.versionService.getVersion();
+      const majorMinor = version.split('.').slice(0, 2).join('.');
+      this.documentationUrl = `${DOCUMENTATION_URL}/${majorMinor}`;
+    } catch {
+      this.documentationUrl = DOCUMENTATION_URL;
+    }
     this.documentationFrameUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.documentationUrl);
     this.cdr.markForCheck();
   }
