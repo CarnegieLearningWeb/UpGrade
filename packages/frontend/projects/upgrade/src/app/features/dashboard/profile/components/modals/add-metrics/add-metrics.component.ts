@@ -5,6 +5,7 @@ import { AnalysisService } from '../../../../../../core/analysis/analysis.servic
 import { Subscription } from 'rxjs';
 import { ExperimentService } from '../../../../../../core/experiments/experiments.service';
 import { IContextMetaData } from '../../../../../../core/experiments/store/experiments.model';
+import { LEARN_MORE_LINKS } from '../../../../../../shared/constants/learn-more-links.constants';
 
 @Component({
   selector: 'app-add-metrics',
@@ -14,6 +15,7 @@ import { IContextMetaData } from '../../../../../../core/experiments/store/exper
   standalone: false,
 })
 export class AddMetricsComponent implements OnInit, AfterViewInit, OnDestroy {
+  protected readonly learnMoreUrl = LEARN_MORE_LINKS['guide.metrics'].url;
   options = new JsonEditorOptions();
   metricsEditorError = false;
 

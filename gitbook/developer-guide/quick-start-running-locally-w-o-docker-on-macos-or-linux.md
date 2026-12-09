@@ -142,6 +142,31 @@ http://localhost:4200
 Alternatively, `yarn launch` from the repository root builds `packages/types` and starts the backend and frontend together in one terminal.
 {% endhint %}
 
+#### **(Optional) Run the Frontend over HTTPS**
+
+The UpGrade UI's **Documentation** page embeds these GitBook docs, and GitBook only allows its pages to be embedded on `https://` sites. Over plain `http://localhost:4200` that page shows a "refused to connect" error instead of the docs. To see it locally, serve the frontend over HTTPS:
+
+```bash
+yarn frontend start:ssl   # frontend only, in place of `yarn frontend start`
+yarn launch:ssl           # or: types build, backend, and frontend together
+```
+
+The frontend then runs on:
+
+```
+https://localhost:4200
+```
+
+{% hint style="info" %}
+The dev server uses a self-signed certificate, so your browser shows a security warning the first time. In Chrome, click **Advanced → Proceed to localhost**.
+{% endhint %}
+
+{% hint style="warning" %}
+Google sign-in treats `https://localhost:4200` as a different site from `http://localhost:4200`. Add `https://localhost:4200` to your OAuth client's **Authorized JavaScript origins** in Google Cloud Console, or sign-in fails with an `origin_mismatch` error. The change can take a few minutes to apply.
+{% endhint %}
+
+The backend can stay on `http://localhost:3030`. Use Chrome or Firefox, which at the time of writing allow an `https://` page to call `http://localhost` with self-signed certificate. Other browsers may block those calls.
+
 ***
 
 ### **Setup Complete 🎉**
