@@ -10,6 +10,3 @@ Once the user has seen version A or B of a learning experience, we can let the U
 
 UpGrade also tracks the outcome metrics of users and lets us analyze these metrics for users in different conditions. We can periodically send the user's log data to UpGrade by calling the log function.
 
-```
-// Some code
-```

@@ -37,7 +37,7 @@ description: >-
 
 **Developer:** Read our [Quick Start](developer-guide/quick-start-running-upgrade-with-docker-on-macos-or-linux.md) and other [Developer Guides](developer-guide/walkthroughs/) that will walk you through installing and running UpGrade on your local computer or in the cloud.
 
-**Researcher:** Read the Experimentation Guide, then the Example sections to see how UpGrade can help you improve learning experiences at scale.
+**Researcher:** Read [Creating a New Experiment](creating-an-experiment/README.md), then the [Walkthroughs](developer-guide/walkthroughs/README.md) to see how UpGrade can help you improve learning experiences at scale.
 
 
 
@@ -47,7 +47,7 @@ description: >-
 
 Set up an instance of UpGrade to run locally or on the cloud
 
-Add 'decision points'  in your app (read more in key concepts page)
+Add 'decision points' in your app (read more in [How UpGrade Works](how-upgrade-works.md))
 
 Connect your app with UpGrade via client libs
 

@@ -30,3 +30,9 @@ Ideally:
 * We should set up an expectation of code-review quickly, within 24 hrs, 48 hrs at most, and merge swiftly also if there's no changes to request.
 * It would be really annoying to ask for small PRs and then make people wait. They likely are depending on those changes and/or will move on to another task if they give up on us.
 * Anyone should feel OK to reject a PR if it is too complex or too large to review in any substantial way within 48 hrs, especially if we are very clear up front about PR expectations. No deliverables are worth blindly merging code.
+
+## 4. PRs pass the pre-commit checks and keep shared contracts in sync.
+
+* Husky runs a pre-commit hook on every `git commit`: `lint-staged` (Prettier and ESLint on staged files), then `yarn workspace upgrade-frontend typecheck` and `yarn workspace upgrade-backend typecheck`. Both typechecks must pass. Don't bypass the hook with `--no-verify`.
+* PRs target `dev` unless they are bugfixes for a release branch (see [Branching Workflow (Git-Flow)](branching-workflow-git-flow.md)).
+* If a PR changes the contract of a `/api/v6` client endpoint, mark the client libraries that now need changes in [`clientlibs/CLIENT_API_COVERAGE.md`](https://github.com/CarnegieLearningWeb/UpGrade/blob/dev/clientlibs/CLIENT_API_COVERAGE.md) in the same PR.

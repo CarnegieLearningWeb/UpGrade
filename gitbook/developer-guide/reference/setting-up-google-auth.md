@@ -6,6 +6,10 @@ description: >-
 
 # Setting up Google-Auth
 
+{% hint style="info" %}
+Google sign-in is only required when the backend sets `GOOGLE_AUTH_TOKEN_REQUIRED=true`. For local development you can leave it at `false` (the default in `.env.example`), and the UI signs you in as a "Dev User" admin account without Google.
+{% endhint %}
+
 Note: Requires a google account! (personal or business)
 
 1.  Go to [console.cloud.google.com](https://console.cloud.google.com) and click **Console.** You should see something like this, but sometimes this UI is not exactly the same, and may be different if empty. On left is the project selector, and New Project is there on the right.<br>
@@ -31,12 +35,10 @@ Note: Requires a google account! (personal or business)
 6. Click **Create** and find your your **Client ID** on the resultant page. This is your **GOOGLE\_CLIENT\_ID.**\
    \
    Your client ID will look like: `xxxxxxxxxxxx-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com`<br>
-7. This will be the id that is used in your GOOGLE\_CLIENT\_ID in your backend .env and in your frontend environment.ts files.
+7. Use this ID as `GOOGLE_CLIENT_ID` in your backend `.env` (or `.env.docker.local`), and as `googleClientId` in your frontend environment file (`environment.local.ts` for local development). Set `GOOGLE_AUTH_TOKEN_REQUIRED=true` in the backend env to require Google sign-in.
 
 This may take a few minutes, then open the frontend and you should see this screen. You may or may not automatically see your google account name and picture populate the login button. Click this and login with a google user account.
 
 <figure><img src="../../.gitbook/assets/Screenshot 2022-11-28 at 7.37.07 PM.png" alt=""><figcaption><p>Upgrade Login Screen</p></figcaption></figure>
 
-<mark style="color:green;">Finally your Upgrade frontend is deployed successfully!!!</mark>
-
-Login using the gmail id with the domain specified during the deployment and you are ready to create experiments.
+Sign in with a Google account whose email is listed in `ADMIN_USERS` (or is otherwise a user in UpGrade) and, if `DOMAIN_NAME` is set, belongs to that domain. You are then ready to create experiments.
