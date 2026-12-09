@@ -1,5 +1,4 @@
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
 import { of } from 'rxjs';
 import { VersionService } from './version.service';
 import { API_ENDPOINTS } from '../api-endpoints.constants';
@@ -21,14 +20,22 @@ describe('VersionService', () => {
   });
 
   describe('getVersion', () => {
-    it('should call get with expected url on httpClient and return an observalbe', () => {
-      const expectedUrl = API_ENDPOINTS.getVersion;
-      const toPromiseSpy = jest.spyOn(Observable.prototype, 'toPromise');
+    it('should request and return the server version', async () => {
+      mockHttpClient.get.mockReturnValue(of('6.8.0'));
 
-      service.getVersion();
+      await expect(service.getVersion()).resolves.toBe('6.8.0');
+      expect(mockHttpClient.get).toHaveBeenCalledWith(API_ENDPOINTS.getVersion);
+    });
 
-      expect(mockHttpClient.get).toHaveBeenCalledWith(expectedUrl);
-      expect(toPromiseSpy).toHaveBeenCalled();
+    it('should request the version only once and share the cached result', async () => {
+      mockHttpClient.get.mockReturnValue(of('6.8.0'));
+
+      const [first, second] = await Promise.all([service.getVersion(), service.getVersion()]);
+      await service.getVersion();
+
+      expect(mockHttpClient.get).toHaveBeenCalledTimes(1);
+      expect(first).toBe('6.8.0');
+      expect(second).toBe('6.8.0');
     });
   });
 });

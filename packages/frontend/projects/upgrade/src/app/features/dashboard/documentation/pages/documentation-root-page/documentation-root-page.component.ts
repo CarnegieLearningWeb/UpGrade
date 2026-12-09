@@ -1,10 +1,11 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ChangeDetectorRef, OnInit } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import {
   CommonPageComponent,
   CommonRootPageHeaderComponent,
 } from '../../../../../shared-standalone-component-lib/components';
 import { DOCUMENTATION_URL } from '../../../../../shared/constants/learn-more-links.constants';
+import { VersionService } from '../../../../../core/version/version.service';
 
 /**
  * Embeds the GitBook documentation site so it can be read without leaving the app.
@@ -25,7 +26,9 @@ import { DOCUMENTATION_URL } from '../../../../../shared/constants/learn-more-li
       </app-common-root-page-header>
       <!-- content -->
       <div class="documentation-frame-container" content>
+        @if (documentationFrameUrl) {
         <iframe class="documentation-frame" [src]="documentationFrameUrl" title="UpGrade documentation"></iframe>
+        }
       </div>
     </app-common-page>
   `,
@@ -46,11 +49,25 @@ import { DOCUMENTATION_URL } from '../../../../../shared/constants/learn-more-li
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonPageComponent, CommonRootPageHeaderComponent],
 })
-export class DocumentationRootPageComponent {
-  readonly documentationUrl = DOCUMENTATION_URL;
-  readonly documentationFrameUrl: SafeResourceUrl;
+export class DocumentationRootPageComponent implements OnInit {
+  documentationUrl = DOCUMENTATION_URL;
+  documentationFrameUrl?: SafeResourceUrl;
 
-  constructor(sanitizer: DomSanitizer) {
-    this.documentationFrameUrl = sanitizer.bypassSecurityTrustResourceUrl(DOCUMENTATION_URL);
+  constructor(
+    private readonly sanitizer: DomSanitizer,
+    private readonly versionService: VersionService,
+    private readonly cdr: ChangeDetectorRef
+  ) {}
+
+  async ngOnInit() {
+    try {
+      const version = await this.versionService.getVersion();
+      const majorMinor = version.split('.').slice(0, 2).join('.');
+      this.documentationUrl = `${DOCUMENTATION_URL}/${majorMinor}`;
+    } catch {
+      this.documentationUrl = DOCUMENTATION_URL;
+    }
+    this.documentationFrameUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.documentationUrl);
+    this.cdr.markForCheck();
   }
 }
