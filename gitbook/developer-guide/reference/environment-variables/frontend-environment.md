@@ -14,7 +14,7 @@ import { Environment } from './environment-types';
 export const environment: Environment = {
   // name it whatever you like
   appName: 'UpGrade',
-  // envName isn't currently used
+  // 'DEV' for local development
   envName: 'DEV',
   // your backend service api domain
   apiBaseUrl: 'http://localhost:3030/api',
@@ -32,6 +32,8 @@ export const environment: Environment = {
   domainName: '',
   // show metrics graphs in data page
   metricAnalyticsExperimentDisplayToggle: true,
+  // unversioned root of the docs, used by the Documentation page and "Learn more" links
+  documentationUrl: 'https://upgrade-platform.gitbook.io/upgrade-documentation',
 };
 ```
 
@@ -47,6 +49,7 @@ export const environment: Environment = {
 | **googleClientId**                           | Google client ID. Must match `GOOGLE_CLIENT_ID` in the backend environment. Only used when Google sign-in is enabled | string  |
 | **domainName**                               | Restrict login to a single email domain. Blank allows all domains                        | string  |
 | **metricAnalyticsExperimentDisplayToggle**   | Show metrics graphs on the data page                                                    | boolean |
+| **documentationUrl**                         | Unversioned root of the documentation site, used by the Documentation page and every "Learn more" link. Deploy builds switch it to this version's docs when GitBook has them (see [Deployed environments](#deployed-environments)). Optional: if missing, the UpGrade GitBook site is used | string  |
 
 {% hint style="info" %}
 `pollingEnabled`, `pollingInterval` and `pollingLimit` have been removed. They remain optional on the `Environment` interface so that switching between branches doesn't break the build, but nothing reads them.
@@ -71,3 +74,5 @@ googleClientId: '%GOOGLE_CLIENT_ID%',
 | **GOOGLE\_CLIENT\_ID** | `%GOOGLE_CLIENT_ID%` |
 
 The `ENV` variable selects which environment file is targeted for substitution, defaulting to `qa`.
+
+The same step also points **documentationUrl** at the docs for the version being built. It requests `<documentationUrl>/<major>.<minor>`, using the version in `packages/frontend/package.json`. If GitBook has docs for that version, it writes that URL into the environment file. If GitBook answers with a 404 or can't be reached, the unversioned URL stays, so in-app documentation links never point at a missing page. A release's links switch to its versioned docs on the first build after those docs are published in GitBook. Local development (`yarn frontend start`) doesn't run this step, so it always uses the unversioned URL.
