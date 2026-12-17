@@ -344,14 +344,22 @@ export class AnalyticsService {
           const record = this.formatExportRow(row, queryValuesByRow.get(queryKey) ?? {}, queryHeadersMap);
           rowCount++;
           if (!stringifier.write(record)) {
-            // back-pressure: wait for the file to catch up before building more rows
-            await Promise.race([once(stringifier, 'drain'), done]);
+            // back-pressure: wait for the file to catch up before building more rows. A failed pipeline destroys
+            // the stringifier with its error, which rejects the `once` wait; if that has already happened, `done`
+            // holds the error.
+            if (stringifier.destroyed) {
+              await done;
+            } else {
+              await once(stringifier, 'drain');
+            }
           }
         }
       }
       stringifier.end();
     } catch (err) {
       stringifier.destroy(err as Error);
+      // let the file stream finish closing (it may still be opening the file) before the caller removes the file
+      await done.catch(() => undefined);
       throw err;
     }
     await done;

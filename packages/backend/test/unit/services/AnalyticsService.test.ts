@@ -1,7 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { Readable } from 'stream';
+import { Readable, Writable } from 'stream';
 import { ASSIGNMENT_UNIT, IMetricMetaData, REPEATED_MEASURE } from 'upgrade_types';
 import { AnalyticsService } from '../../../src/api/services/AnalyticsService';
 import { CSVExportDataRow, ExperimentDetailsForCSVData } from '../../../src/api/repositories/AnalyticsRepository';
@@ -233,5 +233,79 @@ describe('AnalyticsService.exportCSVData', () => {
     await expect(service.exportCSVData('exp1', 'a@b.c', logger)).rejects.toThrow('query failed');
     expect(awsService.uploadCSV).not.toHaveBeenCalled();
     expect(fs.readdirSync(tmpDir)).toEqual([]);
+  });
+
+  describe('with a controlled file stream', () => {
+    const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    // a file stream that creates the file only after `openDelayMs`, writes through to it, and acknowledges each
+    // write via `acknowledge` (omit to never acknowledge, i.e. never drain)
+    const mockFileStream = ({
+      openDelayMs = 0,
+      acknowledge,
+      failAfterMs,
+    }: {
+      openDelayMs?: number;
+      acknowledge?: (done: () => void) => void;
+      failAfterMs?: number;
+    }) =>
+      jest.spyOn(fs, 'createWriteStream').mockImplementation(((filePath: string) => {
+        const stream = new Writable({
+          highWaterMark: 64,
+          construct(callback) {
+            setTimeout(() => {
+              fs.writeFileSync(filePath, '');
+              callback();
+              if (failAfterMs !== undefined) {
+                setTimeout(() => stream.destroy(new Error('disk full')), failAfterMs);
+              }
+            }, openDelayMs);
+          },
+          write(chunk, _encoding, callback) {
+            fs.appendFileSync(filePath, chunk);
+            acknowledge?.(() => callback());
+          },
+        });
+        return stream;
+      }) as unknown as typeof fs.createWriteStream);
+
+    const manyRows = (count: number) => {
+      const userIds = Array.from({ length: count }, (_, i) => `user${i}`);
+      analyticsRepository.getEnrolledUserIdsForExport.mockResolvedValue(userIds);
+      analyticsRepository.getCSVDataForExport.mockImplementation(
+        async (_experiment: unknown, _experimentId: string, chunk: string[]) => chunk.map((userId) => exportRow(userId))
+      );
+    };
+
+    it('waits for back-pressure from a slow file stream and writes every row', async () => {
+      manyRows(3000);
+      mockFileStream({ acknowledge: (done) => setImmediate(done) });
+
+      await service.exportCSVData('exp1', 'a@b.c', logger);
+
+      expect(uploaded.trimEnd().split('\n')).toHaveLength(3001);
+      expect(fs.readdirSync(tmpDir)).toEqual([]);
+    });
+
+    it('rejects rather than hanging when the file stream fails during back-pressure', async () => {
+      manyRows(3000);
+      // never drains, then fails
+      mockFileStream({ failAfterMs: 20 });
+
+      await expect(service.exportCSVData('exp1', 'a@b.c', logger)).rejects.toThrow('disk full');
+      expect(awsService.uploadCSV).not.toHaveBeenCalled();
+      expect(fs.readdirSync(tmpDir)).toEqual([]);
+    });
+
+    it('removes the temporary file even when a batch fails before the file has finished opening', async () => {
+      analyticsRepository.getEnrolledUserIdsForExport.mockResolvedValue(['user1']);
+      analyticsRepository.getCSVDataForExport.mockRejectedValue(new Error('query failed'));
+      mockFileStream({ openDelayMs: 30 });
+
+      await expect(service.exportCSVData('exp1', 'a@b.c', logger)).rejects.toThrow('query failed');
+      // give a still-opening file stream time to create its file
+      await sleep(60);
+      expect(fs.readdirSync(tmpDir)).toEqual([]);
+    });
   });
 });
