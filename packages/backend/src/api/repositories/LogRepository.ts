@@ -199,8 +199,12 @@ export class LogRepository extends Repository<Log> {
     if (userIds.length === 0) {
       return [];
     }
-    return Container.getDataSource('export')
-      .query(
+    // DataSource.query() would use a master query runner; read from the replica (when one is configured) the same
+    // way SelectQueryBuilder does for every other export query
+    const dataSource = Container.getDataSource('export');
+    const queryRunner = dataSource.createQueryRunner(dataSource.defaultReplicationModeForReads());
+    try {
+      return await queryRunner.query(
         `WITH "batchLogs" AS MATERIALIZED (
           SELECT logs.id, logs.data, logs."userId", logs."updatedAt", logs.uniquifier
           FROM "log" logs
@@ -221,16 +225,17 @@ export class LogRepository extends Repository<Log> {
         INNER JOIN "query" "queries" ON "queries"."metricKey" = "metric"."key"
         WHERE "queries"."experimentId" = $1`,
         [experimentId, userIds]
-      )
-      .catch((errorMsg: any) => {
-        const errorMsgString = repositoryError(
-          'LogRepository',
-          'getLogsForExportUsers',
-          { experimentId, userCount: userIds.length },
-          errorMsg
-        );
-        throw errorMsgString;
-      });
+      );
+    } catch (errorMsg: any) {
+      throw repositoryError(
+        'LogRepository',
+        'getLogsForExportUsers',
+        { experimentId, userCount: userIds.length },
+        errorMsg
+      );
+    } finally {
+      await queryRunner.release();
+    }
   }
 
   public prepareMetricString(metricId: string[]) {
