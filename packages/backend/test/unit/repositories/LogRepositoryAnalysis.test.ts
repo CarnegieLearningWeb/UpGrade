@@ -96,4 +96,55 @@ describe('LogRepository.analysis SQL', () => {
     const { sql } = await run({ repeatedMeasure: REPEATED_MEASURE.mean });
     expectLogsFilteredToEnrolledUsersBefore(sql, 'GROUP BY "userId"');
   });
+
+  describe('standard experiments count each user once per condition', () => {
+    const ONE_ROW_PER_USER_AND_CONDITION =
+      'FROM (SELECT DISTINCT "enrollment"."userId" AS "userId", "enrollment"."conditionId" AS "conditionId" ' +
+      'FROM "individual_enrollment" "enrollment" WHERE "enrollment"."experimentId" = $1) "individualEnrollment"';
+
+    it.each([
+      ['continuous sum', { query: { operationType: OPERATION_TYPES.SUM }, repeatedMeasure: REPEATED_MEASURE.mean }],
+      ['continuous median', { query: { operationType: OPERATION_TYPES.MEDIAN } }],
+      ['continuous mode', { query: { operationType: OPERATION_TYPES.MODE } }],
+      ['continuous count', { query: { operationType: OPERATION_TYPES.COUNT } }],
+      [
+        'continuous most recent avg',
+        { query: { operationType: OPERATION_TYPES.AVERAGE }, repeatedMeasure: REPEATED_MEASURE.mostRecent },
+      ],
+      [
+        'categorical earliest percentage',
+        {
+          metricType: IMetricMetaData.CATEGORICAL,
+          query: { operationType: OPERATION_TYPES.PERCENTAGE, compareFn: '=', compareValue: 'GRADUATED' },
+          repeatedMeasure: REPEATED_MEASURE.earliest,
+        },
+      ],
+      ['factorial avg (main effect by level)', { experimentType: EXPERIMENT_TYPE.FACTORIAL }],
+    ])('%s', async (_label, options) => {
+      const { sql, params } = await run(options as Parameters<typeof analysisQuery>[0]);
+
+      expect(sql).toContain(ONE_ROW_PER_USER_AND_CONDITION);
+      // never joins the per-decision-point enrollment rows directly
+      expect(sql).not.toContain('FROM "individual_enrollment" "individualEnrollment"');
+      expect(sql).toContain('COUNT(DISTINCT "individualEnrollment"."userId") as "participantsLogged"');
+      expect(params).toEqual([EXPERIMENT_ID]);
+    });
+
+    it('returns the aggregated rows', async () => {
+      const rows = [
+        { conditionId: 'c1', result: '9.13', participantsLogged: 1902 },
+        { conditionId: 'c2', result: '9.23', participantsLogged: 1980 },
+      ];
+      jest.spyOn(SelectQueryBuilder.prototype, 'getRawMany').mockResolvedValue(rows);
+
+      await expect(repo.analysis(analysisQuery())).resolves.toEqual(rows);
+    });
+  });
+
+  it('leaves within-subjects deduplication to its per-repeat grouping', async () => {
+    // within-subjects rows are already reduced to one value per user, condition and repeat by its GROUP BY
+    const { sql } = await run({ assignmentUnit: ASSIGNMENT_UNIT.WITHIN_SUBJECTS });
+    expect(sql).toContain('FROM "individual_enrollment" "individualEnrollment"');
+    expect(sql).toContain('GROUP BY "experimentCondition"."id", logs."userId"');
+  });
 });

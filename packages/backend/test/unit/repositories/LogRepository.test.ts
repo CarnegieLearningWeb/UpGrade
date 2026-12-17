@@ -5,12 +5,8 @@ import { ExperimentUser } from '../../../src/api/models/ExperimentUser';
 import { QueryRepository } from '../../../src/api/repositories/QueryRepository';
 import { MetricRepository } from '../../../src/api/repositories/MetricRepository';
 import { IndividualEnrollmentRepository } from '../../../src/api/repositories/IndividualEnrollmentRepository';
-import { Query } from '../../../src/api/models/Query';
-import { Metric } from '../../../src/api/models/Metric';
-import { Experiment } from '../../../src/api/models/Experiment';
 import { Container } from '../../../src/typeorm-typedi-extensions';
 import { initializeMocks } from '../mockdata/mockRepo';
-import { IMetricMetaData, OPERATION_TYPES, REPEATED_MEASURE } from 'upgrade_types';
 
 let mock;
 let manager;
@@ -20,7 +16,6 @@ let queryRepo: QueryRepository;
 let metricRepo: MetricRepository;
 let individualEnrollmentRepo: IndividualEnrollmentRepository;
 let queryMock;
-let individualEnrollmentMock;
 const err = new Error('test error');
 
 const log = new Log();
@@ -63,7 +58,6 @@ beforeEach(() => {
 
   mock = commonMockData.mocks;
   queryMock = queryMockData.mocks;
-  individualEnrollmentMock = individualEnrollmentMockData.mocks;
 
   manager = {
     createQueryBuilder: repo.createQueryBuilder,
@@ -308,224 +302,5 @@ describe('LogRepository Testing', () => {
     expect(Container.getCustomRepository).toHaveBeenCalledWith(MetricRepository);
 
     expect(metricRepo.query).toHaveBeenCalledTimes(1);
-  });
-
-  // TODO: Work in progress
-  it('should analyse a continuous simple metric sum', async () => {
-    jest.spyOn(Container, 'getCustomRepository').mockImplementation(() => {
-      return individualEnrollmentRepo;
-    });
-    const q = new Query();
-    q.id = 'id1';
-    q.name = 'Average Time';
-    const exp = new Experiment();
-    exp.id = 'exp1';
-    q.experiment = exp;
-    const m = new Metric();
-    m.key = 'totalTimeSeconds';
-    m.type = IMetricMetaData.CONTINUOUS;
-    q.metric = m;
-    q.query = {
-      operationType: OPERATION_TYPES.SUM,
-      compareFn: '=',
-      compareValue: '10',
-    };
-
-    const res = await repo.analysis(q);
-
-    expect(individualEnrollmentRepo.createQueryBuilder).toHaveBeenCalledTimes(1);
-
-    expect(individualEnrollmentMock.innerJoin).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.where).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.groupBy).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.select).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.getRawMany).toHaveBeenCalledTimes(1);
-    expect(res).toEqual(result);
-  });
-
-  it('should analyse a continuous simple metric median', async () => {
-    jest.spyOn(Container, 'getCustomRepository').mockImplementation(() => {
-      return individualEnrollmentRepo;
-    });
-
-    const q = new Query();
-    q.id = 'id1';
-    q.name = 'Average Time';
-    const exp = new Experiment();
-    exp.id = 'exp1';
-    q.experiment = exp;
-    const m = new Metric();
-    m.key = 'totalTimeSeconds';
-    m.type = IMetricMetaData.CONTINUOUS;
-    q.metric = m;
-    q.query = {
-      operationType: OPERATION_TYPES.MEDIAN,
-      compareFn: '=',
-      compareValue: '10',
-    };
-
-    const res = await repo.analysis(q);
-
-    expect(individualEnrollmentRepo.createQueryBuilder).toHaveBeenCalledTimes(1);
-
-    expect(individualEnrollmentMock.innerJoin).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.where).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.groupBy).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.select).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.getRawMany).toHaveBeenCalledTimes(1);
-
-    expect(res).toEqual(result);
-  });
-
-  it('should analyse a continuous simple metric mode', async () => {
-    jest.spyOn(Container, 'getCustomRepository').mockImplementation(() => {
-      return individualEnrollmentRepo;
-    });
-    const q = new Query();
-    q.id = 'id1';
-    q.name = 'Average Time';
-    const exp = new Experiment();
-    exp.id = 'exp1';
-    q.experiment = exp;
-    const m = new Metric();
-    m.key = 'totalTimeSeconds';
-    m.type = IMetricMetaData.CONTINUOUS;
-    q.metric = m;
-    q.query = {
-      operationType: OPERATION_TYPES.MODE,
-      compareFn: '=',
-      compareValue: '10',
-    };
-
-    const res = await repo.analysis(q);
-
-    expect(individualEnrollmentRepo.createQueryBuilder).toHaveBeenCalledTimes(1);
-
-    expect(individualEnrollmentMock.innerJoin).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.where).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.groupBy).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.select).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.getRawMany).toHaveBeenCalledTimes(1);
-
-    expect(res).toEqual(result);
-  });
-
-  it('should analyse a continuous simple metric count', async () => {
-    jest.spyOn(Container, 'getCustomRepository').mockImplementation(() => {
-      return individualEnrollmentRepo;
-    });
-    const q = new Query();
-    q.id = 'id1';
-    q.name = 'Average Time';
-    const exp = new Experiment();
-    exp.id = 'exp1';
-    q.experiment = exp;
-    const m = new Metric();
-    m.key = 'totalTimeSeconds';
-    m.type = IMetricMetaData.CONTINUOUS;
-    q.metric = m;
-    q.query = {
-      operationType: OPERATION_TYPES.COUNT,
-      compareFn: '=',
-      compareValue: '10',
-    };
-
-    const res = await repo.analysis(q);
-
-    expect(individualEnrollmentRepo.createQueryBuilder).toHaveBeenCalledTimes(1);
-
-    expect(individualEnrollmentMock.innerJoin).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.where).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.groupBy).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.select).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.getRawMany).toHaveBeenCalledTimes(1);
-    expect(res).toEqual(result);
-  });
-
-  it('should analyse a continuous repeated metric most recent avg', async () => {
-    jest.spyOn(Container, 'getCustomRepository').mockImplementation(() => {
-      return individualEnrollmentRepo;
-    });
-    jest.spyOn(Container, 'getDataSource').mockImplementation(() => {
-      return dataSource;
-    });
-    const q = new Query();
-    q.id = 'id1';
-    q.name = 'Average Time';
-    const exp = new Experiment();
-    exp.id = 'exp1';
-    q.experiment = exp;
-    const m = new Metric();
-    m.key = 'masteryWorkspace@__@calculating_area_various_figures@__@timeSeconds';
-    m.type = IMetricMetaData.CONTINUOUS;
-    q.metric = m;
-    q.query = {
-      operationType: OPERATION_TYPES.AVERAGE,
-      compareFn: '=',
-      compareValue: '10',
-    };
-    q.repeatedMeasure = REPEATED_MEASURE.mostRecent;
-
-    const res = await repo.analysis(q);
-
-    expect(individualEnrollmentRepo.createQueryBuilder).toHaveBeenCalledTimes(1);
-
-    expect(individualEnrollmentMock.innerJoin).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.where).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.groupBy).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.select).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.getRawMany).toHaveBeenCalledTimes(1);
-
-    expect(res).toEqual(result);
-  });
-
-  it('should analyse a categorical repeated metric earliest percentage', async () => {
-    jest.spyOn(Container, 'getCustomRepository').mockImplementation(() => {
-      return individualEnrollmentRepo;
-    });
-    jest.spyOn(Container, 'getDataSource').mockImplementation(() => {
-      return dataSource;
-    });
-    const data1 = {
-      conditionId: 1,
-      result: 10,
-    };
-    const data2 = {
-      conditionId: 2,
-      result: 10,
-    };
-    individualEnrollmentMock.getRawMany.mockResolvedValue([data1, data2]);
-
-    const q = new Query();
-    q.id = 'id1';
-    q.name = 'Average Time';
-    const exp = new Experiment();
-    exp.id = 'exp1';
-    q.experiment = exp;
-    const m = new Metric();
-    m.key = 'masteryWorkspace@__@calculating_area_various_figures@__@timeSeconds';
-    m.type = IMetricMetaData.CATEGORICAL;
-    q.metric = m;
-    q.query = {
-      operationType: OPERATION_TYPES.PERCENTAGE,
-      compareFn: '=',
-      compareValue: 'GRADUATED',
-    };
-    q.repeatedMeasure = REPEATED_MEASURE.earliest;
-
-    const res = await repo.analysis(q);
-
-    expect(individualEnrollmentRepo.createQueryBuilder).toHaveBeenCalledTimes(1);
-
-    expect(individualEnrollmentMock.innerJoin).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.where).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.groupBy).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.select).toHaveBeenCalledTimes(1);
-    expect(individualEnrollmentMock.getRawMany).toHaveBeenCalledTimes(1);
-
-    expect(res).toEqual([
-      { conditionId: 1, result: 10 },
-      { conditionId: 2, result: 10 },
-    ]);
   });
 });

@@ -324,12 +324,22 @@ export class LogRepository extends Repository<Log> {
     repeatedMeasure: REPEATED_MEASURE,
     query: any
   ) {
-    const individualEnrollmentRepo = Container.getCustomRepository(IndividualEnrollmentRepository, 'export');
-
-    // Build the base query with the eventual custom type from added selects
-    const analyticsQuery = individualEnrollmentRepo.createQueryBuilder(
-      'individualEnrollment'
-    ) as unknown as SelectQueryBuilder<AnalyticsQueryResult>;
+    // One row per user and condition. individual_enrollment has a row per user per decision point, so joining it
+    // directly would count a user's value once for every decision point they reached, weighting sums, averages,
+    // medians etc. towards users who reached more decision points.
+    const analyticsQuery = Container.getDataSource('export')
+      .createQueryBuilder()
+      .from(
+        (qb) =>
+          qb
+            .subQuery()
+            .select('"enrollment"."userId"', 'userId')
+            .addSelect('"enrollment"."conditionId"', 'conditionId')
+            .distinct(true)
+            .from(IndividualEnrollment, 'enrollment')
+            .where('"enrollment"."experimentId" = :experimentId', { experimentId }),
+        'individualEnrollment'
+      ) as unknown as SelectQueryBuilder<AnalyticsQueryResult>;
 
     const idToSelect = isFactorialExperiment
       ? '"levelCombinationElement"."levelId"'
@@ -394,7 +404,7 @@ export class LogRepository extends Repository<Log> {
       );
     }
 
-    analyticsQuery.where('"experimentId" = :experimentId', { experimentId }).groupBy(idToSelect);
+    analyticsQuery.setParameter('experimentId', experimentId).groupBy(idToSelect);
 
     return analyticsQuery;
   }
