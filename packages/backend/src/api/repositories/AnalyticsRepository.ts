@@ -436,77 +436,115 @@ export class AnalyticsRepository extends Repository<AnalyticsRepository> {
     return result;
   }
 
+  /**
+   * Every distinct user enrolled in the experiment, sorted ascending. The CSV export processes enrollments in
+   * chunks of these ids (see `AnalyticsService.sendExportData()`), so only the id list — not every enrollment row —
+   * has to be held in memory at once.
+   */
+  public async getEnrolledUserIdsForExport(experimentId: string): Promise<string[]> {
+    const individualEnrollmentRepository = Container.getCustomRepository(IndividualEnrollmentRepository, 'export');
+    const rows: Array<{ userId: string }> = await individualEnrollmentRepository
+      .createQueryBuilder('individualEnrollment')
+      .select('DISTINCT "individualEnrollment"."userId"', 'userId')
+      .where('"individualEnrollment"."experimentId" = :experimentId', { experimentId })
+      .andWhere('"individualEnrollment"."userId" IS NOT NULL')
+      .orderBy('"individualEnrollment"."userId"', 'ASC')
+      .getRawMany();
+    return rows.map(({ userId }) => userId);
+  }
+
+  /**
+   * CSV export rows for one chunk of enrolled users (`userIds`), ordered by user id. Callers must keep `userIds`
+   * small (it becomes an `IN (...)` list); `AnalyticsService` passes chunks from `getEnrolledUserIdsForExport()`.
+   */
   public async getCSVDataForExport(
     experimentsData: ExperimentDetailsForCSVData,
-    experimentId: string
+    experimentId: string,
+    userIds: string[]
   ): Promise<CSVExportDataRow[]> {
-    // Get the individual enrollment-related data
+    if (userIds.length === 0) {
+      return [];
+    }
 
+    // Get the individual enrollment-related data
     const individualEnrollmentQueryResults =
       experimentsData.assignmentUnit === ASSIGNMENT_UNIT.WITHIN_SUBJECTS
-        ? await this.getEnrollmentForWithInSub(experimentId)
-        : await this.getEnrollmentForSimple(experimentId);
+        ? await this.getEnrollmentForWithInSub(experimentId, userIds)
+        : await this.getEnrollmentForSimple(experimentId, userIds);
 
-    const userStratificationFactorUserList = [];
+    // index design details by decision point + condition instead of scanning them for every enrollment row
+    const detailsByDecisionPointAndCondition = new Map<string, ConditionDecisionPointData[]>();
+    experimentsData.details.forEach((detail) => {
+      const key = `${detail.expDecisionPointId}_${detail.expConditionId}`;
+      const details = detailsByDecisionPointAndCondition.get(key) ?? [];
+      details.push(detail);
+      detailsByDecisionPointAndCondition.set(key, details);
+    });
+
+    const baseProperties = _.omit(experimentsData, 'details');
+    const userStratificationFactorUserIds = new Set<string>();
     const individualEnrollmentExperimentData = [];
     individualEnrollmentQueryResults.forEach((individualEnrollmentQueryResult) => {
-      experimentsData.details.forEach((detail) => {
-        if (
-          detail.expDecisionPointId === individualEnrollmentQueryResult.partitionId &&
-          detail.expConditionId === individualEnrollmentQueryResult.conditionId
-        ) {
-          // prepare users list that have SRS experiment:
-          if (experimentsData.stratification) {
-            userStratificationFactorUserList.push(individualEnrollmentQueryResult.userId);
-          }
-          const { details, ...baseProperties } = experimentsData;
-
-          individualEnrollmentExperimentData.push({
-            ...{ ...baseProperties, ...detail },
-            userId: individualEnrollmentQueryResult.userId,
-            groupId: individualEnrollmentQueryResult.enrollmentGroupId,
-            enrollmentCode: individualEnrollmentQueryResult.enrollmentCode,
-            expDecisionPointId: individualEnrollmentQueryResult.partitionId,
-            expConditionId: individualEnrollmentQueryResult.conditionId,
-            site: individualEnrollmentQueryResult.site,
-            target: individualEnrollmentQueryResult.target,
-            markExperimentPointTime: individualEnrollmentQueryResult.createdAt,
-            uniquifier: individualEnrollmentQueryResult.uniquifier,
-          });
+      const matchingDetails = detailsByDecisionPointAndCondition.get(
+        `${individualEnrollmentQueryResult.partitionId}_${individualEnrollmentQueryResult.conditionId}`
+      );
+      matchingDetails?.forEach((detail) => {
+        // prepare users list that have SRS experiment:
+        if (experimentsData.stratification) {
+          userStratificationFactorUserIds.add(individualEnrollmentQueryResult.userId);
         }
+
+        individualEnrollmentExperimentData.push({
+          ...{ ...baseProperties, ...detail },
+          userId: individualEnrollmentQueryResult.userId,
+          enrollmentGroupId: individualEnrollmentQueryResult.enrollmentGroupId,
+          enrollmentCode: individualEnrollmentQueryResult.enrollmentCode,
+          expDecisionPointId: individualEnrollmentQueryResult.partitionId,
+          expConditionId: individualEnrollmentQueryResult.conditionId,
+          site: individualEnrollmentQueryResult.site,
+          target: individualEnrollmentQueryResult.target,
+          markExperimentPointTime: individualEnrollmentQueryResult.createdAt,
+          uniquifier: individualEnrollmentQueryResult.uniquifier,
+        });
       });
     });
 
-    let userStratificationFactorQueryResult = [];
-    if (experimentsData.stratification) {
-      // get users stratification factor values:
-
+    const stratificationValueByUser = new Map<string, string>();
+    if (experimentsData.stratification && userStratificationFactorUserIds.size > 0) {
+      // get users stratification factor values for the experiment's stratification factor:
       const userStratificationFactorRepository = Container.getCustomRepository(
         UserStratificationFactorRepository,
         'export'
       );
 
-      const userStratificationFactorQuery = userStratificationFactorRepository
-        .createQueryBuilder('userStratificationFactor')
-        .select([
-          'userStratificationFactor.user as "userId"',
-          'userStratificationFactor.stratificationFactorValue as "stratificationFactorValue"',
-        ])
-        .where('userStratificationFactor.user IN (:...userIds)', {
-          userIds: userStratificationFactorUserList.map((data) => data),
-        });
+      const userStratificationFactorQueryResult: Array<{ userId: string; stratificationFactorValue: string }> =
+        await userStratificationFactorRepository
+          .createQueryBuilder('userStratificationFactor')
+          .select([
+            'userStratificationFactor.user as "userId"',
+            'userStratificationFactor.stratificationFactorValue as "stratificationFactorValue"',
+          ])
+          .where('userStratificationFactor.user IN (:...userIds)', {
+            userIds: Array.from(userStratificationFactorUserIds),
+          })
+          .andWhere('userStratificationFactor.factorName = :factorName', {
+            factorName: experimentsData.stratification,
+          })
+          .getRawMany();
 
-      userStratificationFactorQueryResult = await userStratificationFactorQuery.getRawMany();
+      userStratificationFactorQueryResult.forEach(({ userId, stratificationFactorValue }) => {
+        if (!stratificationValueByUser.has(userId)) {
+          stratificationValueByUser.set(userId, stratificationFactorValue);
+        }
+      });
     }
 
-    return individualEnrollmentExperimentData.map((individualEnrollmentExperiment) => ({
-      ...individualEnrollmentExperiment,
-      enrollmentGroupId: individualEnrollmentExperiment.groupId,
-      stratificationValue: experimentsData.stratification
-        ? userStratificationFactorQueryResult.find((user) => user.userId === individualEnrollmentExperiment.userId)
-            ?.stratificationFactorValue
-        : null,
-    }));
+    individualEnrollmentExperimentData.forEach((individualEnrollmentExperiment) => {
+      individualEnrollmentExperiment.stratificationValue = experimentsData.stratification
+        ? stratificationValueByUser.get(individualEnrollmentExperiment.userId)
+        : null;
+    });
+    return individualEnrollmentExperimentData;
   }
 
   public async getEnrollmentByDateRange(
@@ -607,7 +645,7 @@ export class AnalyticsRepository extends Repository<AnalyticsRepository> {
     return Promise.all([individualEnrollmentConditionAndDecisionPoint, ret]);
   }
 
-  private async getEnrollmentForSimple(experimentId: string): Promise<any[]> {
+  private async getEnrollmentForSimple(experimentId: string, userIds: string[]): Promise<any[]> {
     const individualEnrollmentRepository = Container.getCustomRepository(IndividualEnrollmentRepository, 'export');
     const individualEnrollmentQuery = individualEnrollmentRepository
       .createQueryBuilder('individualEnrollment')
@@ -637,12 +675,13 @@ export class AnalyticsRepository extends Repository<AnalyticsRepository> {
       .addGroupBy('decisionPointData.site')
       .addGroupBy('decisionPointData.target')
       .orderBy('individualEnrollment.userId', 'ASC')
-      .where('individualEnrollment.experimentId = :experimentId::uuid', { experimentId });
+      .where('individualEnrollment.experimentId = :experimentId::uuid', { experimentId })
+      .andWhere('"individualEnrollment"."userId" IN (:...userIds)', { userIds });
 
     return await individualEnrollmentQuery.getRawMany();
   }
 
-  private async getEnrollmentForWithInSub(experimentId: string): Promise<any[]> {
+  private async getEnrollmentForWithInSub(experimentId: string, userIds: string[]): Promise<any[]> {
     const individualEnrollmentRepository = Container.getCustomRepository(IndividualEnrollmentRepository, 'export');
     const individualEnrollmentQuery = individualEnrollmentRepository
       .createQueryBuilder('individualEnrollment')
@@ -680,7 +719,8 @@ export class AnalyticsRepository extends Repository<AnalyticsRepository> {
       .addGroupBy('"repeatedEnrollment"."uniquifier"')
       .addGroupBy('"repeatedEnrollment"."conditionId"')
       .orderBy('individualEnrollment.userId', 'ASC')
-      .where('individualEnrollment.experimentId = :experimentId::uuid', { experimentId });
+      .where('individualEnrollment.experimentId = :experimentId::uuid', { experimentId })
+      .andWhere('"individualEnrollment"."userId" IN (:...userIds)', { userIds });
     return await individualEnrollmentQuery.getRawMany();
   }
 }

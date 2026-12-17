@@ -133,7 +133,57 @@ export class LogRepository extends Repository<Log> {
   }
 
   // TODO check if subQuery is better way of doing it
-  public async getLogPerExperimentQuery(experimentId: string): Promise<
+  /**
+   * The experiment's queries that have at least one log from an enrolled user, with their metric key. These become
+   * the query columns of the CSV export, which must be known before any row is written.
+   */
+  public async getQueriesWithLogsForExport(experimentId: string): Promise<Array<{ id: string; key: string }>> {
+    const experimentRepo = Container.getCustomRepository(ExperimentRepository, 'export');
+    return experimentRepo
+      .createQueryBuilder('experiment')
+      .select(['queries.id as id', 'metric.key as key'])
+      .distinct(true)
+      .innerJoin('experiment.queries', 'queries')
+      .innerJoin('queries.metric', 'metric')
+      .innerJoin('metric.logs', 'logs')
+      .where('experiment.id = :experimentId', { experimentId })
+      .andWhere((qb) => {
+        const enrolledUsers = qb
+          .subQuery()
+          .select('1')
+          .from(IndividualEnrollment, 'individualEnrollment')
+          .where('"individualEnrollment"."experimentId" = experiment.id')
+          .andWhere('"individualEnrollment"."userId" = logs."userId"')
+          .getQuery();
+        return `EXISTS ${enrolledUsers}`;
+      })
+      .getRawMany()
+      .then((queries: Array<{ id: string; key: string }>) =>
+        queries.sort((a, b) => a.key.localeCompare(b.key) || a.id.localeCompare(b.id))
+      )
+      .catch((errorMsg: any) => {
+        const errorMsgString = repositoryError(
+          'LogRepository',
+          'getQueriesWithLogsForExport',
+          { experimentId },
+          errorMsg
+        );
+        throw errorMsgString;
+      });
+  }
+
+  /**
+   * Logs for the experiment's queries, restricted to one chunk of enrolled users. Each log appears once per query
+   * that reads its metric.
+   *
+   * The batch's logs are fetched first, in a MATERIALIZED CTE, and only then joined to the metric tables. Left to
+   * itself the planner starts from `metric_log` instead, walking every log of the experiment's metrics across all
+   * users (hundreds of thousands of rows) once per chunk before filtering down to the chunk's users.
+   */
+  public async getLogsForExportUsers(
+    experimentId: string,
+    userIds: string[]
+  ): Promise<
     Array<{
       data: Record<string, any>;
       id: string;
@@ -146,29 +196,39 @@ export class LogRepository extends Repository<Log> {
       uniquifier: string;
     }>
   > {
-    const experimentRepo = Container.getCustomRepository(ExperimentRepository, 'export');
-    return experimentRepo
-      .createQueryBuilder('experiment')
-      .select([
-        'logs.data as data',
-        'queries.id as id',
-        'queries.name as name',
-        'queries."repeatedMeasure" as "repeatedMeasure"',
-        'logs."userId" as "userId"',
-        'logs."updatedAt" as "updatedAt"',
-        'logs."uniquifier" as "uniquifier"',
-        'metric.key as key',
-        'metric.type as type',
-      ])
-      .innerJoin(IndividualEnrollment, 'individualEnrollment', '"individualEnrollment"."experimentId"=experiment.id')
-      .innerJoin('experiment.queries', 'queries')
-      .innerJoin('queries.metric', 'metric')
-      .innerJoin('metric.logs', 'logs')
-      .where('experiment.id=:experimentId', { experimentId })
-      .andWhere('"logs"."userId"="individualEnrollment"."userId"')
-      .getRawMany()
+    if (userIds.length === 0) {
+      return [];
+    }
+    return Container.getDataSource('export')
+      .query(
+        `WITH "batchLogs" AS MATERIALIZED (
+          SELECT logs.id, logs.data, logs."userId", logs."updatedAt", logs.uniquifier
+          FROM "log" logs
+          WHERE logs."userId" = ANY($2::text[])
+        )
+        SELECT "batchLogs".data AS data,
+          "queries"."id" AS id,
+          "queries"."name" AS name,
+          "queries"."repeatedMeasure" AS "repeatedMeasure",
+          "batchLogs"."userId" AS "userId",
+          "batchLogs"."updatedAt" AS "updatedAt",
+          "batchLogs".uniquifier AS uniquifier,
+          "metric"."key" AS key,
+          "metric"."type" AS type
+        FROM "batchLogs"
+        INNER JOIN "metric_log" "metric_logs" ON "metric_logs"."logId" = "batchLogs".id
+        INNER JOIN "metric" "metric" ON "metric"."key" = "metric_logs"."metricKey"
+        INNER JOIN "query" "queries" ON "queries"."metricKey" = "metric"."key"
+        WHERE "queries"."experimentId" = $1`,
+        [experimentId, userIds]
+      )
       .catch((errorMsg: any) => {
-        const errorMsgString = repositoryError('LogRepository', 'getLogPerExperimentQuery', { experimentId }, errorMsg);
+        const errorMsgString = repositoryError(
+          'LogRepository',
+          'getLogsForExportUsers',
+          { experimentId, userCount: userIds.length },
+          errorMsg
+        );
         throw errorMsgString;
       });
   }

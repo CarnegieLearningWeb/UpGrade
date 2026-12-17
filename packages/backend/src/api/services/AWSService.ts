@@ -5,6 +5,7 @@ import { SES, SendEmailCommandOutput } from '@aws-sdk/client-ses';
 import { SFN, StartExecutionCommandOutput, StopExecutionCommandOutput } from '@aws-sdk/client-sfn';
 import { env } from '../../env';
 import { Service } from 'typedi';
+import { Readable } from 'stream';
 
 interface StepFunctionStartInput {
   stateMachineArn: string;
@@ -39,14 +40,18 @@ export class AWSService {
     return stepFunction.stopExecution(stopInput);
   }
 
-  public uploadCSV(fileBuffer: Buffer, bucketName: string, key: string): Promise<CompleteMultipartUploadCommandOutput> {
+  public uploadCSV(
+    file: Buffer | Readable,
+    bucketName: string,
+    key: string
+  ): Promise<CompleteMultipartUploadCommandOutput> {
     return new Upload({
       client: s3,
 
       params: {
         Bucket: bucketName,
         Key: key,
-        Body: fileBuffer,
+        Body: file,
       },
     }).done();
   }
