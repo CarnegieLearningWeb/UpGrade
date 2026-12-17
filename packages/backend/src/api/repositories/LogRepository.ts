@@ -186,6 +186,16 @@ export class LogRepository extends Repository<Log> {
     return metricString;
   }
 
+  /**
+   * Restricts a logs subquery to users enrolled in the experiment (bound as `:experimentId`). Without it the
+   * subquery reads, extracts and ranks or averages every user's logs in the whole table before the outer join to
+   * the experiment's enrollments throws nearly all of them away. Filtering whole users does not change any
+   * per-user value, so results are unaffected.
+   */
+  private enrolledUsersFilter(userIdColumn: string): string {
+    return `${userIdColumn} IN (SELECT "enrolled"."userId" FROM "individual_enrollment" "enrolled" WHERE "enrolled"."experimentId" = :experimentId)`;
+  }
+
   private getCategoricalresultSelect(query: any, userDatum: string) {
     const comparator = query.compareFn === '=' ? '=' : '!=';
     const compareTo = query.compareValue || '';
@@ -258,7 +268,8 @@ export class LogRepository extends Repository<Log> {
             .subQuery()
             .select(['"uniquifier"', '"userId"', '"logs"."updatedAt"', `${metricString} as datum`])
             .from(Log, 'logs')
-            .where(`${metricString} is not null`),
+            .where(`${metricString} is not null`)
+            .andWhere(this.enrolledUsersFilter('"logs"."userId"'), { experimentId }),
         'logs',
         'logs."userId"="individualEnrollment"."userId" AND logs."uniquifier" = "repeatedEnrollment"."uniquifier"'
       )
@@ -299,6 +310,8 @@ export class LogRepository extends Repository<Log> {
     } else {
       analyticsQuery.addFrom('(' + innerQuery.getQuery() + ')', 'subquery').groupBy(`subquery.${idToSelect}`);
     }
+    // the inner queries are embedded as SQL text, so their parameters must be set on the query that runs
+    analyticsQuery.setParameters(innerQuery.getParameters());
     return analyticsQuery;
   }
 
@@ -350,6 +363,7 @@ export class LogRepository extends Repository<Log> {
             .select([`"userId", avg(cast(${metricString} as decimal)) AS "datum"`])
             .from(Log, 'logs')
             .where(`${metricString} is not null`)
+            .andWhere(this.enrolledUsersFilter('"logs"."userId"'), { experimentId })
             .groupBy('"userId"'),
         'logs',
         'logs."userId"="individualEnrollment"."userId"'
@@ -371,7 +385,8 @@ export class LogRepository extends Repository<Log> {
                   }) AS rn`,
                 ])
                 .from(Log, 'logs')
-                .where(`${metricString} is not null`);
+                .where(`${metricString} is not null`)
+                .andWhere(this.enrolledUsersFilter('"logs"."userId"'), { experimentId });
             }, 't')
             .where('rn = 1'),
         'logs',
