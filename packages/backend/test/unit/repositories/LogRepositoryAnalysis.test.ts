@@ -141,6 +141,46 @@ describe('LogRepository.analysis SQL', () => {
     });
   });
 
+  describe('values from query definitions', () => {
+    it('builds JSON paths from escaped key segments', () => {
+      expect(repo.prepareMetricString(['totalTime'])).toBe("E'totalTime'");
+      expect(repo.prepareMetricString(['a', 'b', 'c'])).toBe("E'a' -> E'b' ->> E'c'");
+      // a segment containing "->" must not be mistaken for the path's last step
+      expect(repo.prepareMetricString(['a->b', 'c'])).toBe("E'a->b' ->> E'c'");
+    });
+
+    it('escapes quotes and backslashes in metric keys', async () => {
+      const { sql } = await run({ metricKey: "work'space@__@x\\'); DROP TABLE log; --" });
+      expect(sql).toContain(`-> E'work''space' ->> E'x\\\\''); DROP TABLE log; --'`);
+      expect(sql).not.toContain("'work'space'");
+    });
+
+    it('escapes quotes and backslashes in categorical compare values', async () => {
+      const { sql } = await run({
+        metricType: IMetricMetaData.CATEGORICAL,
+        query: { operationType: OPERATION_TYPES.COUNT, compareFn: '=', compareValue: "it's \\' done" },
+      });
+      expect(sql).toContain(`= E'it''s \\\\'' done')`);
+    });
+
+    it.each([
+      ['standard', ASSIGNMENT_UNIT.INDIVIDUAL],
+      ['within-subjects', ASSIGNMENT_UNIT.WITHIN_SUBJECTS],
+    ])('rejects an unknown continuous operation type (%s)', async (_label, assignmentUnit) => {
+      await expect(
+        repo.analysis(analysisQuery({ assignmentUnit, query: { operationType: 'pg_sleep' } }))
+      ).rejects.toThrow('Unsupported operation type for a continuous metric: pg_sleep');
+      expect(captured).toHaveLength(0);
+    });
+
+    it('binds the experiment id in within-subjects queries', async () => {
+      const { sql, params } = await run({ assignmentUnit: ASSIGNMENT_UNIT.WITHIN_SUBJECTS });
+      expect(sql).not.toContain(EXPERIMENT_ID);
+      expect(sql).toContain('"individualEnrollment"."experimentId" = $1');
+      expect(params).toEqual([EXPERIMENT_ID]);
+    });
+  });
+
   it('leaves within-subjects deduplication to its per-repeat grouping', async () => {
     // within-subjects rows are already reduced to one value per user, condition and repeat by its GROUP BY
     const { sql } = await run({ assignmentUnit: ASSIGNMENT_UNIT.WITHIN_SUBJECTS });

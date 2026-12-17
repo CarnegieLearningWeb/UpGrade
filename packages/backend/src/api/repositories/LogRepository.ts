@@ -15,6 +15,20 @@ import { RepeatedEnrollment } from '../models/RepeatedEnrollment';
 import { IndividualEnrollmentRepository } from './IndividualEnrollmentRepository';
 import { IndividualEnrollment } from '../models/IndividualEnrollment';
 
+// aggregates a continuous metric's operation type may name directly (median and mode are built separately)
+const CONTINUOUS_AGGREGATE_FUNCTIONS = new Set<string>([
+  OPERATION_TYPES.SUM,
+  OPERATION_TYPES.COUNT,
+  OPERATION_TYPES.MIN,
+  OPERATION_TYPES.MAX,
+  OPERATION_TYPES.AVERAGE,
+  OPERATION_TYPES.STDEV,
+]);
+
+// a PostgreSQL escape-string literal: backslashes and quotes are escaped, so it is safe whatever
+// standard_conforming_strings is set to
+const toSqlStringLiteral = (value: string): string => `E'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
+
 export interface AnalyticsQueryResult {
   conditionId?: string;
   levelId?: string;
@@ -173,17 +187,16 @@ export class LogRepository extends Repository<Log> {
       });
   }
 
+  /**
+   * The JSON path operand for a metric key's segments: `'a'` for one segment, `'a' -> 'b' ->> 'c'` for several (the
+   * last step extracts text). Segments are escaped as SQL string literals.
+   */
   public prepareMetricString(metricId: string[]) {
-    let metricString = metricId.reduce((accumulator: string, value: string) => {
-      return accumulator !== '' ? `${accumulator} -> '${value}'` : `'${value}'`;
-    }, '');
-    if (metricId.length > 1) {
-      metricString =
-        metricString.substring(0, metricString.lastIndexOf('->')) +
-        '->>' +
-        metricString.substring(metricString.lastIndexOf('->') + 2, metricString.length);
+    const segments = metricId.map(toSqlStringLiteral);
+    if (segments.length <= 1) {
+      return segments.join('');
     }
-    return metricString;
+    return `${segments.slice(0, -1).join(' -> ')} ->> ${segments[segments.length - 1]}`;
   }
 
   /**
@@ -198,8 +211,8 @@ export class LogRepository extends Repository<Log> {
 
   private getCategoricalresultSelect(query: any, userDatum: string) {
     const comparator = query.compareFn === '=' ? '=' : '!=';
-    const compareTo = query.compareValue || '';
-    const count = `count(cast(${userDatum} as text)) filter (where ${userDatum} ${comparator} '${compareTo}')`;
+    const compareTo = toSqlStringLiteral(query.compareValue || '');
+    const count = `count(cast(${userDatum} as text)) filter (where ${userDatum} ${comparator} ${compareTo})`;
     if (query.operationType === OPERATION_TYPES.PERCENTAGE) {
       return `cast(${count} as decimal) / cast(count(cast(${userDatum} as text)) as decimal) * 100`;
     }
@@ -210,6 +223,10 @@ export class LogRepository extends Repository<Log> {
     if (operationType === OPERATION_TYPES.MEDIAN || operationType === OPERATION_TYPES.MODE) {
       const queryFunction = operationType === OPERATION_TYPES.MEDIAN ? 'percentile_cont(0.5)' : 'mode()';
       return `${queryFunction} within group (order by (cast(${userDatum} as decimal)))`;
+    }
+    // the operation type is used as an SQL function name, so only known aggregates are allowed
+    if (!CONTINUOUS_AGGREGATE_FUNCTIONS.has(operationType)) {
+      throw new Error(`Unsupported operation type for a continuous metric: ${operationType}`);
     }
     return `${operationType}(cast(${userDatum} as decimal))`;
   }
@@ -292,7 +309,7 @@ export class LogRepository extends Repository<Log> {
       );
     }
     innerQuery
-      .where(`"individualEnrollment"."experimentId" = '${experimentId}'`)
+      .where('"individualEnrollment"."experimentId" = :experimentId', { experimentId })
       .groupBy(`${valueToSelect}, logs."userId"`);
     if (repeatedMeasure !== REPEATED_MEASURE.mean) {
       innerQuery.addGroupBy('logs."updatedAt", logs.datum');
