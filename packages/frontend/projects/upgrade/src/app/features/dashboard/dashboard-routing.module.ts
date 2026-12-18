@@ -107,6 +107,16 @@ export const routes: Routes = [
           title: 'app-header.title.logs',
         },
       },
+      {
+        path: 'docs',
+        loadComponent: () =>
+          import('./documentation/pages/documentation-root-page/documentation-root-page.component').then(
+            (c) => c.DocumentationRootPageComponent
+          ),
+        data: {
+          title: 'app-header.title.documentation',
+        },
+      },
       // feature-flags is built with standalone components instead of an ngModule, so we need to lazy load the component directly
       // TODO: figure out how to load lazy-loaded child feature routes for feature flags if needed
       {

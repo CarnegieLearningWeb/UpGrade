@@ -9,6 +9,14 @@ import { TranslateModule } from '@ngx-translate/core';
  * ```
  * <app-common-root-page-header [title]="title" [subtitle]="subtitle"></app-common-root-page-header>
  * ```
+ *
+ * Content with a **subtitle** attribute is appended after the subtitle text, e.g. a link:
+ *
+ * ```
+ * <app-common-root-page-header [title]="title" [subtitle]="subtitle">
+ *   <a subtitle href="https://example.com">https://example.com</a>
+ * </app-common-root-page-header>
+ * ```
  */
 @Component({
   selector: 'app-common-root-page-header',

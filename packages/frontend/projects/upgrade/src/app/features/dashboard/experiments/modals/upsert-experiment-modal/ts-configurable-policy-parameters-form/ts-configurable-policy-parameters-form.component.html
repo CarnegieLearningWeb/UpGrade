@@ -1,13 +1,7 @@
 <div class="ts-configurable-params-section">
   <span class="section-label">
     {{ 'home.new-experiment.design.ts-configurable-policy.section-label.text' | translate }}
-    <a
-      class="learn-more-link ft-12-400"
-      href="https://upgrade-platform.gitbook.io/upgrade-documentation/creating-an-adaptive-experiment/thompson-sampling-configurable"
-      target="_blank"
-      rel="noopener noreferrer"
-      >Learn more</a
-    >
+    <a class="learn-more-link ft-12-400" [href]="learnMoreUrl" target="_blank" rel="noopener noreferrer">Learn more</a>
   </span>
   <form [formGroup]="policyForm" class="policy-form">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">

@@ -39,6 +39,12 @@ describe('dashboard routing', () => {
     expect(router.url).toBe(expected);
   });
 
+  it('should route /docs to the documentation page instead of falling through to /home', async () => {
+    await router.navigateByUrl('/docs');
+
+    expect(router.url).toBe('/docs');
+  });
+
   it('should not redirect a detail URL that has an id', async () => {
     const url = '/home/detail/2382605e-1dd0-43fa-bbfd-59e3a460efa6';
 

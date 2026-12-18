@@ -20,6 +20,7 @@ import {
 } from '../../../../../../core/experiments/thompson-sampling-helper.service';
 import isEqual from 'lodash.isequal';
 import { CommonLearnMoreLinkComponent } from '@shared-component-lib';
+import { LEARN_MORE_LINKS } from '../../../../../../shared/constants/learn-more-links.constants';
 
 @Component({
   selector: 'app-ts-configurable-policy-parameters-form',
@@ -39,6 +40,7 @@ export class TsConfigurablePolicyParametersFormComponent implements OnInit, OnDe
   private readonly formBuilder = inject(FormBuilder);
   private readonly thompsonSamplingHelperService = inject(ThompsonSamplingHelperService);
 
+  protected readonly learnMoreUrl = LEARN_MORE_LINKS['guide.thompsonSamplingConfigurable'].url;
   policyForm: FormGroup;
   validationErrors$ = new BehaviorSubject<string[]>([]);
   isInitialFormValueChanged$: Observable<boolean>;

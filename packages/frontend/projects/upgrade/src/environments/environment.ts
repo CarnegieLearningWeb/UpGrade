@@ -16,4 +16,5 @@ export const environment = {
   googleClientId: '',
   domainName: '',
   metricAnalyticsExperimentDisplayToggle: true,
+  documentationUrl: 'https://upgrade-platform.gitbook.io/upgrade-documentation',
 };

@@ -16,4 +16,5 @@ export const environment: Environment = {
   googleClientId: 'replace-me-with-same-google-client-id-as-backend-env',
   domainName: '',
   metricAnalyticsExperimentDisplayToggle: true,
+  documentationUrl: 'https://upgrade-platform.gitbook.io/upgrade-documentation',
 };

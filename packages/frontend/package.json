@@ -6,6 +6,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve --open --configuration=local",
+    "start:ssl": "ng serve --open --configuration=local --ssl",
     "docker:local": "ng serve --open --host 0.0.0.0 --configuration=local",
     "docker:demo": "ng serve --open --host 0.0.0.0 --configuration=demo",
     "cl:build": "npm run build:prod && npm run cl:copy-package-json",

@@ -85,6 +85,7 @@ export interface Environment {
   googleClientId: string;
   domainName: string;
   metricAnalyticsExperimentDisplayToggle: boolean;
+  documentationUrl?: string;
   // these have been removed but optional to prevent annoyance switching between branches
   pollingEnabled?: boolean;
   pollingInterval?: number;
