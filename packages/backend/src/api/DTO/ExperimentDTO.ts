@@ -485,11 +485,21 @@ export function isFactorialDesignConsistent(experiment: {
   factors?: { levels?: { id?: string }[] }[];
   conditions?: { levelCombinationElements?: { level?: { id?: string } }[] }[];
 }): boolean {
-  if (experiment?.type !== EXPERIMENT_TYPE.FACTORIAL || !experiment.conditions?.length) {
+  if (experiment?.type !== EXPERIMENT_TYPE.FACTORIAL) {
+    return true;
+  }
+  if (!Array.isArray(experiment.conditions)) {
+    return false;
+  }
+  if (!experiment.conditions.length) {
     return true;
   }
   const factors = experiment.factors || [];
-  if (factors.length < 2) {
+  if (
+    !Array.isArray(factors) ||
+    factors.length < 2 ||
+    factors.some((factor) => !factor || !Array.isArray(factor.levels))
+  ) {
     return false;
   }
   const factorIndexByLevelId = new Map<string, number>();
@@ -497,7 +507,10 @@ export function isFactorialDesignConsistent(experiment: {
     (factor.levels || []).forEach((level) => factorIndexByLevelId.set(level?.id, factorIndex))
   );
   return experiment.conditions.every((condition) => {
-    const elements = condition.levelCombinationElements || [];
+    const elements = condition?.levelCombinationElements;
+    if (!Array.isArray(elements)) {
+      return false;
+    }
     const factorIndexes = new Set(elements.map((element) => factorIndexByLevelId.get(element?.level?.id)));
     return elements.length === factors.length && factorIndexes.size === factors.length && !factorIndexes.has(undefined);
   });
