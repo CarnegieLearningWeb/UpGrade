@@ -18,6 +18,7 @@ import { API_ENDPOINTS } from '../api-endpoints.constants';
 import { Observable } from 'rxjs';
 import { ExperimentSegmentListRequest, SegmentFile } from '../segments/store/segments.model';
 import { IImportFile, LIST_FILTER_MODE, ExperimentRewardsSummary, ExperimentRewardsReplay } from 'upgrade_types';
+import { normalizeFactorsForRequest } from './factorial-helper.service';
 
 @Injectable()
 export class ExperimentDataService {
@@ -71,6 +72,8 @@ export class ExperimentDataService {
     const { stat, weightingMethod, ...experimentData } = experiment as any;
     return {
       ...experimentData,
+      // Level payloads come back from GET as `{ type, value: null }` when unset, which the backend rejects.
+      factors: experimentData.factors ? normalizeFactorsForRequest(experimentData.factors) : experimentData.factors,
       partitions: experimentData.partitions.map((decisionPoint: ExperimentDecisionPoint) => {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { usedByCount, ...decisionPointData } = decisionPoint;

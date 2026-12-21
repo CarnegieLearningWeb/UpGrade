@@ -41,6 +41,10 @@ import { CommonModalConfig } from '@shared-component-lib/common-modal/common-mod
 import { StratificationFactorsService } from '../../../../../core/stratification-factors/stratification-factors.service';
 import { SharedModule } from '../../../../../shared/shared.module';
 import { TsConfigurablePolicyParametersFormComponent } from './ts-configurable-policy-parameters-form/ts-configurable-policy-parameters-form.component';
+import {
+  cloneFactorialDesignWithNewIds,
+  isFactorialExperiment,
+} from '../../../../../core/experiments/factorial-helper.service';
 import { ThompsonSamplingHelperService } from '../../../../../core/experiments/thompson-sampling-helper.service';
 import { ThompsonSamplingConfigDTO } from '../../../../../core/experiments/store/experiments.model';
 
@@ -126,7 +130,7 @@ export class UpsertExperimentModalComponent implements OnInit, OnDestroy {
     {
       value: EXPERIMENT_TYPE.FACTORIAL,
       description: 'experiments.upsert-experiment-modal.experiment-type-factorial-description.text',
-      disabled: true, // Disabled for v2 - will be enabled in future versions
+      disabled: false,
     },
   ];
 
@@ -213,6 +217,7 @@ export class UpsertExperimentModalComponent implements OnInit, OnDestroy {
     // Disable restricted fields if editing (based on experiment state)
     if (this.config.params.action === UPSERT_EXPERIMENT_ACTION.EDIT) {
       this.disableRestrictedFields();
+      this.disableExperimentTypeIfDesigned(this.config.params.sourceExperiment);
     }
 
     // Add listeners AFTER form is fully set up
@@ -237,6 +242,16 @@ export class UpsertExperimentModalComponent implements OnInit, OnDestroy {
         }
       })
     );
+  }
+
+  /**
+   * Simple and factorial conditions aren't interchangeable (factorial conditions are generated from factors), so
+   * the type can only change while the experiment has no conditions or factors yet.
+   */
+  disableExperimentTypeIfDesigned(sourceExperiment: Experiment | undefined): void {
+    if (sourceExperiment?.conditions?.length || sourceExperiment?.factors?.length) {
+      this.experimentForm.get('experimentType')?.disable();
+    }
   }
 
   createExperimentForm(): void {
@@ -661,7 +676,7 @@ export class UpsertExperimentModalComponent implements OnInit, OnDestroy {
       revertTo: undefined, // @IsOptional
       conditions: [], // @IsNotEmpty @IsArray - must be empty array, not undefined
       partitions: [], // @IsNotEmpty @IsArray - must be empty array, not undefined
-      factors: undefined, // @IsOptional @IsArray - can be undefined
+      factors: experimentType === EXPERIMENT_TYPE.FACTORIAL ? [] : undefined, // factorial create reads factors
       conditionPayloads: undefined, // @IsOptional @IsArray - can be undefined
       queries: [], // @IsOptional @IsArray - can be undefined
       experimentSegmentInclusion: undefined, // @IsOptional @IsArray - can be undefined
@@ -694,6 +709,7 @@ export class UpsertExperimentModalComponent implements OnInit, OnDestroy {
     sourceExperiment: Experiment
   ): void {
     const stratificationFactorObj = stratificationFactor ? { stratificationFactorName: stratificationFactor } : null;
+    const design = this.deriveDuplicateDesign(experimentType, sourceExperiment);
     const experimentRequest: AddExperimentRequest = {
       // Form data
       name,
@@ -712,10 +728,10 @@ export class UpsertExperimentModalComponent implements OnInit, OnDestroy {
 
       // Backend required fields with correct defaults
       postExperimentRule: sourceExperiment.postExperimentRule || POST_EXPERIMENT_RULE.CONTINUE,
-      conditions: sourceExperiment.conditions,
+      conditions: design.conditions,
       partitions: sourceExperiment.partitions,
-      factors: sourceExperiment.factors,
-      conditionPayloads: sourceExperiment.conditionPayloads,
+      factors: design.factors,
+      conditionPayloads: design.conditionPayloads,
       queries: this.isContextChanged ? undefined : sourceExperiment.queries,
       experimentSegmentInclusion: this.isContextChanged ? undefined : sourceExperiment.experimentSegmentInclusion,
       experimentSegmentExclusion: this.isContextChanged ? undefined : sourceExperiment.experimentSegmentExclusion,
@@ -727,6 +743,37 @@ export class UpsertExperimentModalComponent implements OnInit, OnDestroy {
     }
 
     this.experimentService.createNewExperiment(experimentRequest);
+  }
+
+  /**
+   * The conditions, factors and payloads a duplicate starts with. A factorial design gets fresh factor, level and
+   * level-combination ids (the backend stores those as sent, so the source's ids would collide); a type change
+   * starts the duplicate with no conditions, since simple and factorial conditions aren't interchangeable.
+   */
+  deriveDuplicateDesign(
+    experimentType: EXPERIMENT_TYPE,
+    sourceExperiment: Experiment
+  ): Pick<AddExperimentRequest, 'conditions' | 'factors' | 'conditionPayloads'> {
+    const sourceType = isFactorialExperiment(sourceExperiment) ? EXPERIMENT_TYPE.FACTORIAL : EXPERIMENT_TYPE.SIMPLE;
+    if (experimentType !== sourceType) {
+      return {
+        conditions: [],
+        factors: experimentType === EXPERIMENT_TYPE.FACTORIAL ? [] : undefined,
+        conditionPayloads: [],
+      };
+    }
+    if (experimentType === EXPERIMENT_TYPE.FACTORIAL) {
+      const { factors, conditions } = cloneFactorialDesignWithNewIds(
+        sourceExperiment.factors,
+        sourceExperiment.conditions
+      );
+      return { conditions, factors, conditionPayloads: sourceExperiment.conditionPayloads };
+    }
+    return {
+      conditions: sourceExperiment.conditions,
+      factors: sourceExperiment.factors,
+      conditionPayloads: sourceExperiment.conditionPayloads,
+    };
   }
 
   createEditRequest(

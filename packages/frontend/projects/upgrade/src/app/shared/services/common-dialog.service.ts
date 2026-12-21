@@ -39,6 +39,10 @@ import { DeleteSegmentModalComponent } from '../../features/dashboard/segments/m
 import { UpsertExperimentModalComponent } from '../../features/dashboard/experiments/modals/upsert-experiment-modal/upsert-experiment-modal.component';
 import { UpsertDecisionPointModalComponent } from '../../features/dashboard/experiments/modals/upsert-decision-point-modal/upsert-decision-point-modal.component';
 import { UpsertConditionModalComponent } from '../../features/dashboard/experiments/modals/upsert-condition-modal/upsert-condition-modal.component';
+import {
+  UpsertFactorModalComponent,
+  UpsertFactorModalParams,
+} from '../../features/dashboard/experiments/modals/upsert-factor-modal/upsert-factor-modal.component';
 import { UpsertMetricModalComponent } from '../../features/dashboard/experiments/modals/upsert-metric-modal/upsert-metric-modal.component';
 import {
   PauseExperimentModalComponent,
@@ -50,6 +54,7 @@ import {
   ExperimentDecisionPoint,
   ExperimentCondition,
   ExperimentConditionPayload,
+  ExperimentFactor,
   ExperimentQueryDTO,
   Experiment,
   UpsertExperimentParams,
@@ -271,6 +276,54 @@ export class DialogService {
       disableClose: true,
     };
     return this.dialog.open(UpsertConditionModalComponent, config);
+  }
+
+  openAddFactorModal(otherFactorNames: string[]) {
+    const commonModalConfig: CommonModalConfig<UpsertFactorModalParams> = {
+      title: 'Add Factor',
+      primaryActionBtnLabel: 'Create',
+      primaryActionBtnColor: 'primary',
+      cancelBtnLabel: 'Cancel',
+      params: { sourceFactor: null, action: UPSERT_EXPERIMENT_ACTION.ADD, otherFactorNames },
+    };
+    return this.openUpsertFactorModal(commonModalConfig);
+  }
+
+  openEditFactorModal(sourceFactor: ExperimentFactor, otherFactorNames: string[]) {
+    const commonModalConfig: CommonModalConfig<UpsertFactorModalParams> = {
+      title: 'Edit Factor',
+      primaryActionBtnLabel: 'Save',
+      primaryActionBtnColor: 'primary',
+      cancelBtnLabel: 'Cancel',
+      params: { sourceFactor: { ...sourceFactor }, action: UPSERT_EXPERIMENT_ACTION.EDIT, otherFactorNames },
+    };
+    return this.openUpsertFactorModal(commonModalConfig);
+  }
+
+  openUpsertFactorModal(commonModalConfig: CommonModalConfig<UpsertFactorModalParams>) {
+    const config: MatDialogConfig = {
+      data: commonModalConfig,
+      width: ModalSize.STANDARD,
+      autoFocus: false,
+      disableClose: true,
+    };
+    return this.dialog.open(UpsertFactorModalComponent, config);
+  }
+
+  openDeleteFactorModal(factorName: string) {
+    const deleteFactorModalConfig: CommonModalConfig<SimpleConfirmationModalParams> = {
+      title: 'Delete Factor',
+      primaryActionBtnLabel: 'Delete',
+      primaryActionBtnColor: 'warn',
+      cancelBtnLabel: 'Cancel',
+      params: {
+        message: `Are you sure you want to delete the factor "${factorName}"?`,
+        subMessage: 'Its levels are removed and the conditions are regenerated from the remaining factors.',
+        subMessageClass: 'warn',
+      },
+    };
+
+    return this.openSimpleCommonConfirmationModal(deleteFactorModalConfig, ModalSize.SMALL);
   }
 
   openEditPayloadModal(payload: ExperimentConditionPayload): MatDialogRef<EditPayloadModalComponent> {

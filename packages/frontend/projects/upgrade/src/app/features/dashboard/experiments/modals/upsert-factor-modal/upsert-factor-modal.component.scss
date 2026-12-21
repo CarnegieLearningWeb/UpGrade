@@ -1,0 +1,38 @@
+.levels-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  .section-hint {
+    color: var(--dark-grey);
+  }
+
+  .level-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .level-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+
+    .level-name,
+    .level-payload {
+      flex: 1;
+    }
+
+    .button-wrapper {
+      padding-top: 4px;
+    }
+  }
+
+  .add-level-button {
+    align-self: flex-start;
+  }
+}
+
+.regenerate-note {
+  color: var(--dark-grey);
+}

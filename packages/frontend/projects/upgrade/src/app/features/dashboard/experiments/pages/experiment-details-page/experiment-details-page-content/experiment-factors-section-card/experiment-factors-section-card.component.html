@@ -1,0 +1,37 @@
+@if (vm$ | async; as vm) { @let canShowActions = vm.permissions?.experiments.update &&
+!vm.restriction.shouldHideActions; @let restrictionTooltip = vm.restriction.tooltipKey | translate;
+
+<app-common-section-card>
+  <app-common-section-card-title-header
+    header-left
+    [title]="'experiments.details.factors.card.title.text' | translate"
+    [subtitle]="'experiments.details.factors.card.subtitle.text' | translate"
+    [tableRowCount]="vm.experiment.factors?.length || 0"
+    [warningMessageKeys]="vm.warningMessageKeys"
+  ></app-common-section-card-title-header>
+
+  <app-common-section-card-action-buttons
+    header-right
+    [showPrimaryButton]="canShowActions"
+    [primaryButtonText]="'experiments.details.add-factor.button.text' | translate"
+    [primaryActionBtnDisabled]="vm.restriction.isDisabled"
+    [primaryButtonTooltip]="restrictionTooltip"
+    [isSectionCardExpanded]="isSectionCardExpanded"
+    (primaryButtonClick)="onAddFactorClick(vm.experiment)"
+    (sectionCardExpandChange)="onSectionCardExpandChange($event)"
+  >
+  </app-common-section-card-action-buttons>
+
+  @if (isSectionCardExpanded) {
+  <app-experiment-factors-table
+    content
+    [factors]="vm.experiment.factors || []"
+    [isLoading$]="experimentService.isLoadingSelectedExperiment$"
+    [showActions]="canShowActions"
+    [actionsDisabled]="vm.restriction.isDisabled"
+    [actionsTooltip]="restrictionTooltip"
+    (rowAction)="onRowAction($event, vm.experiment)"
+  ></app-experiment-factors-table>
+  }
+</app-common-section-card>
+}
