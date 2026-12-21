@@ -15,6 +15,20 @@ import { RepeatedEnrollment } from '../models/RepeatedEnrollment';
 import { IndividualEnrollmentRepository } from './IndividualEnrollmentRepository';
 import { IndividualEnrollment } from '../models/IndividualEnrollment';
 
+// aggregates a continuous metric's operation type may name directly (median and mode are built separately)
+const CONTINUOUS_AGGREGATE_FUNCTIONS = new Set<string>([
+  OPERATION_TYPES.SUM,
+  OPERATION_TYPES.COUNT,
+  OPERATION_TYPES.MIN,
+  OPERATION_TYPES.MAX,
+  OPERATION_TYPES.AVERAGE,
+  OPERATION_TYPES.STDEV,
+]);
+
+// a PostgreSQL escape-string literal: backslashes and quotes are escaped, so it is safe whatever
+// standard_conforming_strings is set to
+const toSqlStringLiteral = (value: string): string => `E'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
+
 export interface AnalyticsQueryResult {
   conditionId?: string;
   levelId?: string;
@@ -173,23 +187,32 @@ export class LogRepository extends Repository<Log> {
       });
   }
 
+  /**
+   * The JSON path operand for a metric key's segments: `'a'` for one segment, `'a' -> 'b' ->> 'c'` for several (the
+   * last step extracts text). Segments are escaped as SQL string literals.
+   */
   public prepareMetricString(metricId: string[]) {
-    let metricString = metricId.reduce((accumulator: string, value: string) => {
-      return accumulator !== '' ? `${accumulator} -> '${value}'` : `'${value}'`;
-    }, '');
-    if (metricId.length > 1) {
-      metricString =
-        metricString.substring(0, metricString.lastIndexOf('->')) +
-        '->>' +
-        metricString.substring(metricString.lastIndexOf('->') + 2, metricString.length);
+    const segments = metricId.map(toSqlStringLiteral);
+    if (segments.length <= 1) {
+      return segments.join('');
     }
-    return metricString;
+    return `${segments.slice(0, -1).join(' -> ')} ->> ${segments[segments.length - 1]}`;
+  }
+
+  /**
+   * Restricts a logs subquery to users enrolled in the experiment (bound as `:experimentId`). Without it the
+   * subquery reads, extracts and ranks or averages every user's logs in the whole table before the outer join to
+   * the experiment's enrollments throws nearly all of them away. Filtering whole users does not change any
+   * per-user value, so results are unaffected.
+   */
+  private enrolledUsersFilter(userIdColumn: string): string {
+    return `${userIdColumn} IN (SELECT "enrolled"."userId" FROM "individual_enrollment" "enrolled" WHERE "enrolled"."experimentId" = :experimentId)`;
   }
 
   private getCategoricalresultSelect(query: any, userDatum: string) {
     const comparator = query.compareFn === '=' ? '=' : '!=';
-    const compareTo = query.compareValue || '';
-    const count = `count(cast(${userDatum} as text)) filter (where ${userDatum} ${comparator} '${compareTo}')`;
+    const compareTo = toSqlStringLiteral(query.compareValue || '');
+    const count = `count(cast(${userDatum} as text)) filter (where ${userDatum} ${comparator} ${compareTo})`;
     if (query.operationType === OPERATION_TYPES.PERCENTAGE) {
       return `cast(${count} as decimal) / cast(count(cast(${userDatum} as text)) as decimal) * 100`;
     }
@@ -200,6 +223,10 @@ export class LogRepository extends Repository<Log> {
     if (operationType === OPERATION_TYPES.MEDIAN || operationType === OPERATION_TYPES.MODE) {
       const queryFunction = operationType === OPERATION_TYPES.MEDIAN ? 'percentile_cont(0.5)' : 'mode()';
       return `${queryFunction} within group (order by (cast(${userDatum} as decimal)))`;
+    }
+    // the operation type is used as an SQL function name, so only known aggregates are allowed
+    if (!CONTINUOUS_AGGREGATE_FUNCTIONS.has(operationType)) {
+      throw new Error(`Unsupported operation type for a continuous metric: ${operationType}`);
     }
     return `${operationType}(cast(${userDatum} as decimal))`;
   }
@@ -258,7 +285,8 @@ export class LogRepository extends Repository<Log> {
             .subQuery()
             .select(['"uniquifier"', '"userId"', '"logs"."updatedAt"', `${metricString} as datum`])
             .from(Log, 'logs')
-            .where(`${metricString} is not null`),
+            .where(`${metricString} is not null`)
+            .andWhere(this.enrolledUsersFilter('"logs"."userId"'), { experimentId }),
         'logs',
         'logs."userId"="individualEnrollment"."userId" AND logs."uniquifier" = "repeatedEnrollment"."uniquifier"'
       )
@@ -281,7 +309,7 @@ export class LogRepository extends Repository<Log> {
       );
     }
     innerQuery
-      .where(`"individualEnrollment"."experimentId" = '${experimentId}'`)
+      .where('"individualEnrollment"."experimentId" = :experimentId', { experimentId })
       .groupBy(`${valueToSelect}, logs."userId"`);
     if (repeatedMeasure !== REPEATED_MEASURE.mean) {
       innerQuery.addGroupBy('logs."updatedAt", logs.datum');
@@ -299,6 +327,8 @@ export class LogRepository extends Repository<Log> {
     } else {
       analyticsQuery.addFrom('(' + innerQuery.getQuery() + ')', 'subquery').groupBy(`subquery.${idToSelect}`);
     }
+    // the inner queries are embedded as SQL text, so their parameters must be set on the query that runs
+    analyticsQuery.setParameters(innerQuery.getParameters());
     return analyticsQuery;
   }
 
@@ -311,12 +341,22 @@ export class LogRepository extends Repository<Log> {
     repeatedMeasure: REPEATED_MEASURE,
     query: any
   ) {
-    const individualEnrollmentRepo = Container.getCustomRepository(IndividualEnrollmentRepository, 'export');
-
-    // Build the base query with the eventual custom type from added selects
-    const analyticsQuery = individualEnrollmentRepo.createQueryBuilder(
-      'individualEnrollment'
-    ) as unknown as SelectQueryBuilder<AnalyticsQueryResult>;
+    // One row per user and condition. individual_enrollment has a row per user per decision point, so joining it
+    // directly would count a user's value once for every decision point they reached, weighting sums, averages,
+    // medians etc. towards users who reached more decision points.
+    const analyticsQuery = Container.getDataSource('export')
+      .createQueryBuilder()
+      .from(
+        (qb) =>
+          qb
+            .subQuery()
+            .select('"enrollment"."userId"', 'userId')
+            .addSelect('"enrollment"."conditionId"', 'conditionId')
+            .distinct(true)
+            .from(IndividualEnrollment, 'enrollment')
+            .where('"enrollment"."experimentId" = :experimentId', { experimentId }),
+        'individualEnrollment'
+      ) as unknown as SelectQueryBuilder<AnalyticsQueryResult>;
 
     const idToSelect = isFactorialExperiment
       ? '"levelCombinationElement"."levelId"'
@@ -350,6 +390,7 @@ export class LogRepository extends Repository<Log> {
             .select([`"userId", avg(cast(${metricString} as decimal)) AS "datum"`])
             .from(Log, 'logs')
             .where(`${metricString} is not null`)
+            .andWhere(this.enrolledUsersFilter('"logs"."userId"'), { experimentId })
             .groupBy('"userId"'),
         'logs',
         'logs."userId"="individualEnrollment"."userId"'
@@ -371,7 +412,8 @@ export class LogRepository extends Repository<Log> {
                   }) AS rn`,
                 ])
                 .from(Log, 'logs')
-                .where(`${metricString} is not null`);
+                .where(`${metricString} is not null`)
+                .andWhere(this.enrolledUsersFilter('"logs"."userId"'), { experimentId });
             }, 't')
             .where('rn = 1'),
         'logs',
@@ -379,7 +421,7 @@ export class LogRepository extends Repository<Log> {
       );
     }
 
-    analyticsQuery.where('"experimentId" = :experimentId', { experimentId }).groupBy(idToSelect);
+    analyticsQuery.setParameter('experimentId', experimentId).groupBy(idToSelect);
 
     return analyticsQuery;
   }
