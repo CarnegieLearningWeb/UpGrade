@@ -5,6 +5,9 @@
   </div>
   } @else if (hasExperimentStarted$ | async) {
   <app-enrollment-over-time [experiment]="experiment"></app-enrollment-over-time>
+  @if (isFactorialExperiment(experiment)) {
+  <app-enrollment-factor-table [experiment]="experiment"></app-enrollment-factor-table>
+  }
   <app-enrollment-condition-table [experiment]="experiment"></app-enrollment-condition-table>
   } @else {
   <div class="not-started-message">

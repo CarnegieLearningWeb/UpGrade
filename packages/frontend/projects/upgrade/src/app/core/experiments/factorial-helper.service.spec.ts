@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { EXPERIMENT_TYPE, PAYLOAD_TYPE } from 'upgrade_types';
 import {
   FactorialHelperService,
+  aggregateEnrollmentByFactor,
   buildFactorFromFormData,
   buildFactorialConditionCode,
   cloneFactorialDesignWithNewIds,
@@ -221,6 +222,32 @@ describe('factorial helper pure functions', () => {
         expect(condition.conditionCode).toBe(conditions[index].conditionCode);
       });
     });
+  });
+});
+
+describe('aggregateEnrollmentByFactor', () => {
+  it('sums each level over the conditions that use it, per factor', () => {
+    const factors = [questionType(), motivation()];
+    const conditions = generateFactorialConditions(factors);
+    const stats = conditions.map((condition, index) => ({ id: condition.id, users: index + 1, groups: 1 }));
+
+    const [question, motivationEnrollment] = aggregateEnrollmentByFactor(factors, conditions, stats);
+
+    // Abstract is conditions 1-3 (1+2+3 users), Concrete is 4-6 (4+5+6)
+    expect(question.factorName).toBe('Question Type');
+    expect(question.levels).toEqual([
+      { levelId: 'abstract', levelName: 'Abstract', weight: 50.01, users: 6, groups: 3 },
+      { levelId: 'concrete', levelName: 'Concrete', weight: 50.01, users: 15, groups: 3 },
+    ]);
+    // No Support is conditions 1 and 4
+    expect(motivationEnrollment.levels[0]).toEqual(expect.objectContaining({ levelName: 'No Support', users: 5 }));
+    expect(motivationEnrollment.levels.reduce((sum, l) => sum + l.users, 0)).toBe(21);
+  });
+
+  it('counts zero for conditions with no stats', () => {
+    const factors = [questionType(), motivation()];
+    const [question] = aggregateEnrollmentByFactor(factors, generateFactorialConditions(factors), []);
+    expect(question.levels[0].users).toBe(0);
   });
 });
 
