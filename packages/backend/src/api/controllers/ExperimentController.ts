@@ -1460,11 +1460,41 @@ export class ExperimentController {
       incomingExperiment.thompsonSamplingConfig?.priors
     );
 
-    if (conditionSetChanged || conditionFieldsChanged || priorsChanged) {
+    const factorsChanged = this.haveFactorialLevelsChanged(previousExperiment.factors, incomingExperiment.factors);
+
+    if (conditionSetChanged || conditionFieldsChanged || priorsChanged || factorsChanged) {
       throw new BadRequestError(
-        `Conditions (including Thompson Sampling priors) cannot be modified once an experiment has started. Current state: ${previousExperiment.state}.`
+        `Conditions (including Thompson Sampling priors and factorial factors/levels) cannot be modified once an experiment has started. Current state: ${previousExperiment.state}.`
       );
     }
+  }
+
+  /**
+   * A factorial experiment's conditions are generated from its factors and levels, and its condition codes
+   * (`Factor=Level; ...`) are built from their names, so renaming, adding, removing or reordering factors or
+   * levels is a condition change. Descriptions and level payloads are not: they don't change which conditions
+   * exist or what they're called, matching how payloads stay editable for a simple experiment once it's running.
+   */
+  private haveFactorialLevelsChanged(
+    previousFactors: ExperimentDTO['factors'] | undefined,
+    incomingFactors: ExperimentDTO['factors'] | undefined
+  ): boolean {
+    // Like priors: a caller that doesn't send factors isn't trying to change them.
+    if (!incomingFactors) {
+      return false;
+    }
+    const signature = (factors: ExperimentDTO['factors']) =>
+      JSON.stringify(
+        [...(factors ?? [])]
+          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+          .map((factor) => [
+            factor.name,
+            [...(factor.levels ?? [])]
+              .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+              .map((level) => [level.id, level.name]),
+          ])
+      );
+    return signature(previousFactors) !== signature(incomingFactors);
   }
 
   private havePriorsChanged(

@@ -1335,6 +1335,25 @@ describe('ExperimentService Testing', () => {
       expect(result.conditionPayloads[0].parentCondition).toBe(result.conditions[0]);
     });
 
+    it("should resolve a factorial payload's decision point from its decisionPointId column", () => {
+      const decisionPoint = { id: 'dp-1', site: 'geometry', target: 'colored_shape' } as DecisionPoint;
+      const condition = { id: 'condition-a', order: 1 } as ExperimentCondition;
+      condition.conditionPayloads = [{ id: 'payload-a', decisionPointId: 'dp-1' } as ConditionPayload];
+      const experiment = {
+        id: 'experiment-3',
+        type: EXPERIMENT_TYPE.FACTORIAL,
+        conditions: [condition],
+        partitions: [decisionPoint],
+      } as Experiment;
+
+      const result = service.formattingConditionPayload(experiment);
+
+      // Without the decision point, the payload round-trips back to update with no decisionPoint and is
+      // replaced by the conditionCode default.
+      expect(result.conditionPayloads[0].decisionPoint).toBe(result.partitions[0]);
+      expect(result.partitions[0].id).toBe('dp-1');
+    });
+
     it('should leave repeated formatting of the same cached experiment stable', () => {
       const experiment = buildSimpleExperiment();
 

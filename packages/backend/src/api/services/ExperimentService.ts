@@ -1073,11 +1073,10 @@ export class ExperimentService {
             .from(Factor)
             .where('experiment IN (:...ids)', { ids: [experimentDoc.id] })
             .execute(),
-          transactionalEntityManager
-            .createQueryBuilder()
-            .delete()
-            .from(LevelCombinationElement)
-            .where('condition IN (:...ids)', { ids: conditionDocToSave.map((x) => x.id) }),
+          // Level combination elements need no delete of their own: deleting the factors cascades to their
+          // levels, and each element's level FK is ON DELETE CASCADE. (A separate delete keyed on condition
+          // ids used to sit here, but was never executed, and would fail with `IN ()` for an experiment with
+          // no conditions.)
         ]);
 
         // saving conditions, saving decision points and saving queries
@@ -1948,14 +1947,23 @@ export class ExperimentService {
     if (experiment.type === EXPERIMENT_TYPE.FACTORIAL) {
       const conditionPayload: ConditionPayload[] = [];
       const conditions = experiment.conditions.map(({ conditionPayloads, ...rest }) => rest as ExperimentCondition);
+      const partitions = (experiment.partitions || []).map(({ conditionPayloads, ...rest }) => rest as DecisionPoint);
+      const partitionsById = new Map(partitions.map((partition) => [partition.id, partition]));
 
       experiment.conditions.forEach((condition, index) => {
         (condition.conditionPayloads || []).forEach((payload) => {
-          conditionPayload.push({ ...payload, parentCondition: conditions[index] });
+          // Factorial payloads are loaded through their condition, so the decisionPoint relation itself
+          // isn't joined; resolve it from the raw column. Without it, the payload would round-trip back
+          // to updateExperimentInDB with no decisionPoint and be replaced by the conditionCode default.
+          conditionPayload.push({
+            ...payload,
+            parentCondition: conditions[index],
+            decisionPoint: partitionsById.get(payload.decisionPointId) ?? payload.decisionPoint,
+          });
         });
       });
 
-      return { ...experiment, conditions, conditionPayloads: conditionPayload };
+      return { ...experiment, conditions, partitions, conditionPayloads: conditionPayload };
     }
 
     const partitions = experiment.partitions.map(({ conditionPayloads, ...rest }) => rest as DecisionPoint);
@@ -2447,7 +2455,7 @@ export class ExperimentService {
     const allLevelCombinationElements: Partial<Omit<LevelCombinationElement, 'condition' | 'level'>>[] = [];
 
     //converting factorDTO to factor
-    const normalFactors = factors.map((factor) => {
+    const normalFactors = (factors || []).map((factor) => {
       const normalLevels = factor.levels.map((level) => {
         const { payload, ...rest } = level;
         return { ...rest, payloadType: payload?.type, payloadValue: payload?.value };
@@ -2484,7 +2492,7 @@ export class ExperimentService {
       });
 
     conditions.forEach((condition) => {
-      const array = condition.levelCombinationElements.map((elements) => {
+      const array = (condition.levelCombinationElements || []).map((elements) => {
         elements.id = elements.id || crypto.randomUUID();
         // elements.condition = condition;
         return { ...elements, condition: condition };
@@ -2497,13 +2505,22 @@ export class ExperimentService {
     let levelCombinationElementsDoc: LevelCombinationElement[];
 
     try {
+      // A factorial experiment is built up a factor at a time, so it is legitimately saved with no factors
+      // (and so no levels or level combinations) yet. Skip empty inserts rather than issuing an INSERT with
+      // no rows.
       [factorDoc, levelDoc, levelCombinationElementsDoc] = await Promise.all([
-        this.factorRepository.insertFactor(allFactors, transactionalEntityManager),
-        this.levelRepository.insertLevel(allLevels, transactionalEntityManager),
-        this.levelCombinationElementsRepository.insertLevelCombinationElement(
-          allLevelCombinationElements,
-          transactionalEntityManager
-        ),
+        allFactors && allFactors.length > 0
+          ? this.factorRepository.insertFactor(allFactors, transactionalEntityManager)
+          : Promise.resolve([]),
+        allLevels.length > 0
+          ? this.levelRepository.insertLevel(allLevels, transactionalEntityManager)
+          : Promise.resolve([]),
+        allLevelCombinationElements.length > 0
+          ? this.levelCombinationElementsRepository.insertLevelCombinationElement(
+              allLevelCombinationElements,
+              transactionalEntityManager
+            )
+          : Promise.resolve([]),
       ]);
     } catch (err) {
       const error = err as Error;
